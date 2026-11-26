@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 — 2026-11-27
+
+- Offer passive ICE-TCP alongside UDP for Matter WebRTC clients whose network policy prevents UDP candidates. Retain ICE authentication, DTLS and SRTP protection.
+- Flush queued ICE candidates in ordered batches of at most 32, including candidates gathered while a previous batch is being delivered. Stop immediately when the session ends or is replaced.
+- Clean up TCP protocols registered after a connection is cancelled during ICE gathering, without closing a replacement session that reuses its ID.
+- Add real TCP-only encrypted RTP, cancellation cleanup and candidate batching regression coverage.
+- Hardware validation: Synology DS1618+ Docker host network with the local Xiaobai camera; actual Edge playback at 640×360 with increasing decoded frames over TCP, plus a separate TCP-only camera RTP probe. Existing Matter nodes and pairings retained. Apple Home companion and long-term stability remain outside this verification.
+
 ## 0.5.0 — 2026-11-26
 
 - Add a managed local TUTK video backend for the exact legacy model `chuangmi.camera.xiaobai`. Obtain device-scoped authorization from the selected Mi Home device instead of sending this model through the CS2/vendor lookup.
