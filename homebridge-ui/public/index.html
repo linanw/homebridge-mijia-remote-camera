@@ -92,14 +92,14 @@
     credentials_write_failed:'无法保存登录数据，请检查 Homebridge 插件目录权限。', home_request_rejected:'家庭列表请求被拒绝，请检查账号权限与地区。',
     home_request_failed:'无法读取家庭或设备列表，请检查网络与登录状态。', session_expired:'小米会话已过期，请重新登录。',
     unsupported_protocol:'当前摄像头的远程传输协议尚不支持。', offline:'米家报告摄像头离线。', selection_missing:'请选择家庭和摄像头。',
-    backend_unavailable:'插件后端暂不可用，请查看 Homebridge 状态。', runtime_unavailable:'插件连接暂不可用，请重新启动 Homebridge。', authentication_required:'小米登录需要重新授权，请生成官方登录链接。', camera_offline:'米家报告摄像头离线。', camera_not_in_home:'所选家庭中未找到此摄像头，请重新选择。', unsupported_transport:'当前摄像头的远程协议尚不支持。', no_video:'摄像头尚未返回视频，请检查电源与网络。', connect_timeout:'连接摄像头超时，正在等待重连。', connection_failed:'远程连接未能建立，请检查摄像头与 Homebridge 的网络。', backend_failed:'取流后端未能启动，请查看插件状态。', storage_failed:'无法访问插件私有目录，请检查权限。', runtime_in_use:'另一个插件进程正在使用此目录。', query_timeout:'读取家庭或设备超时，请重试。', not_selected:'请登录并选择摄像头。', auth_in_progress:'正在进行小米授权，请完成或取消后继续。', night_vision_unsupported:'此型号暂不支持夜视控制。', night_vision_unavailable:'暂时无法读取夜视状态，请重试。', night_vision_rejected:'摄像头拒绝修改夜视模式。', night_vision_not_applied:'摄像头尚未确认新模式，请重新读取。', night_vision_timeout:'夜视请求超时，请重新读取。', ptz_unsupported:'此型号尚未验证云台控制。', ptz_unavailable:'云台远程连接尚未就绪。', ptz_rejected:'摄像头未接受云台指令。', ptz_timeout:'云台回复超时，请检查画面后再操作。', ptz_busy:'云台正在处理上一条指令，请稍后再试。' };
+    legacy_lan_unavailable:'这台旧型号需要 Homebridge 能直接访问摄像头的局域网地址。', legacy_backend_unavailable:'旧型号取流组件下载或校验失败，请检查 Homebridge 的网络后重连。', backend_unavailable:'插件后端暂不可用，请查看 Homebridge 状态。', runtime_unavailable:'插件连接暂不可用，请重新启动 Homebridge。', authentication_required:'小米登录需要重新授权，请生成官方登录链接。', camera_offline:'米家报告摄像头离线。', camera_not_in_home:'所选家庭中未找到此摄像头，请重新选择。', unsupported_transport:'当前摄像头的远程协议尚不支持。', no_video:'摄像头尚未返回视频，请检查电源与网络。', connect_timeout:'连接摄像头超时，正在等待重连。', connection_failed:'远程连接未能建立，请检查摄像头与 Homebridge 的网络。', backend_failed:'取流后端未能启动，请查看插件状态。', storage_failed:'无法访问插件私有目录，请检查权限。', runtime_in_use:'另一个插件进程正在使用此目录。', query_timeout:'读取家庭或设备超时，请重试。', not_selected:'请登录并选择摄像头。', auth_in_progress:'正在进行小米授权，请完成或取消后继续。', night_vision_unsupported:'此型号暂不支持夜视控制。', night_vision_unavailable:'暂时无法读取夜视状态，请重试。', night_vision_rejected:'摄像头拒绝修改夜视模式。', night_vision_not_applied:'摄像头尚未确认新模式，请重新读取。', night_vision_timeout:'夜视请求超时，请重新读取。', ptz_unsupported:'此型号尚未验证云台控制。', ptz_unavailable:'云台远程连接尚未就绪。', ptz_rejected:'摄像头未接受云台指令。', ptz_timeout:'云台回复超时，请检查画面后再操作。', ptz_busy:'云台正在处理上一条指令，请稍后再试。' };
   const states = new Set(['idle', 'starting', 'ready', 'retrying', 'blocked', 'stopped', 'paused']);
-  const stages = new Set(['device_lookup', 'provisioning', 'relay_connect', 'authentication', 'waiting_video']);
+  const stages = new Set(['device_lookup', 'provisioning', 'relay_connect', 'lan_connect', 'authentication', 'waiting_video']);
   const reasons = new Set(['not_selected', 'starting', 'ready', 'stopped', 'retrying', 'connect_timeout',
     'authentication_required', 'session_expired', 'camera_offline', 'camera_not_in_home', 'unsupported_transport',
     'invalid_request', 'invalid_home_selection', 'invalid_home_response', 'missing_home_owner', 'invalid_device_response',
     'device_pagination_incomplete', 'home_request_failed', 'home_request_rejected', 'discovery_failed',
-    'backend_failed', 'connection_failed', 'no_video', 'port_in_use', 'runtime_in_use', 'runtime_closed',
+    'legacy_lan_unavailable', 'legacy_backend_unavailable', 'backend_failed', 'connection_failed', 'no_video', 'port_in_use', 'runtime_in_use', 'runtime_closed',
     'runtime_unavailable', 'query_timeout', 'query_cancelled', 'invalid_backend_response', 'storage_failed', 'auth_in_progress']);
   const mediaReasons = new Set(['media_unavailable', 'closed', 'source_not_ready', 'source_timeout', 'source_invalid',
     'snapshot_busy', 'snapshot_timeout', 'snapshot_too_large', 'snapshot_invalid', 'ffmpeg_missing', 'ffmpeg_permission',
@@ -237,7 +237,7 @@
     }
     return result;
   }
-  const stageLabels={device_lookup:'正在核对摄像头',provisioning:'正在获取远程连接信息',relay_connect:'正在连接远程中继',authentication:'正在验证摄像头会话',waiting_video:'正在等待摄像头首个关键帧'};
+  const stageLabels={device_lookup:'正在核对摄像头',provisioning:'正在获取连接信息',relay_connect:'正在连接远程中继',lan_connect:'正在连接局域网摄像头',authentication:'正在验证摄像头会话',waiting_video:'正在等待摄像头首个关键帧'};
   const connectionMessages={home_request_failed:'连接摄像头时暂未读到设备信息，请重新连接。'};
   function reconnectAllowed(){return connected&&!authBusy&&!regionNeedsLogin&&!reconnectBusy&&diagnosticValue.selected===true&&diagnosticValue.authenticated===true&&diagnosticValue.paused!==true&&diagnosticValue.ready!==true&&!['starting','retrying'].includes(diagnosticValue.state);}
   function renderReconnect(){$('reconnect').disabled=!reconnectAllowed();}

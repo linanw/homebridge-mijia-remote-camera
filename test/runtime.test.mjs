@@ -53,6 +53,40 @@ test('selected home and actual owner survive private atomic persistence and stre
   assert.equal(JSON.stringify(calls).includes('PRIVATE_TOKEN'), false);
 });
 
+test('the verified legacy model uses a managed Node child and the existing safe media contract', async t => {
+  const stages = [];
+  const { manager, calls } = await fixture(t, (child, args) => {
+    const options = JSON.parse(args[1]);
+    child.json({ success: true, event: 'progress', stage: 'lan_connect' });
+    child.json({ success: true, event: 'ready', port: options.port, videoReceived: true, codec: 'H264' });
+  }, { ffmpegPath: '/bundled/ffmpeg' });
+  manager.on('status', state => { if (state.stage) stages.push(state.stage); });
+  await manager.select({ ...selected, model: 'chuangmi.camera.xiaobai' });
+  assert.equal(await manager.start(), 'http://127.0.0.1:32188/cam.ts');
+  assert.equal(calls[0].command, process.execPath);
+  assert.match(calls[0].args[0], /\/bin\/legacy-stream\.mjs$/);
+  assert.deepEqual(JSON.parse(calls[0].args[1]), { storagePath: manager.storagePath,
+    javaPath: '/bundled/java', jarPath: '/bundled/micam.jar', bridgePath: '/bundled/bridge.jar', ffmpegPath: '/bundled/ffmpeg',
+    region: 'cn', homeId: '202', homeOwner: '22', deviceId: '803', port: 32188, quality: 1, enableAudio: true });
+  assert.equal(calls[0].options.detached, true);
+  assert.ok(stages.includes('lan_connect'));
+  assert.equal(manager.status().ready, true);
+  assert.equal(manager.status().audio.received, false);
+  assert.equal(Boolean(manager.status().audio.talkbackSupported), false);
+  assert.doesNotMatch(JSON.stringify(calls[0].args), /PRIVATE_|xiaomi:\/\//);
+});
+
+test('missing legacy LAN address blocks without repeatedly calling the CS2 endpoint', async t => {
+  const { manager, calls } = await fixture(t, child => {
+    child.json({ success: false, reason: 'legacy_lan_unavailable' }); child.exit(1);
+  }, { ffmpegPath: '/bundled/ffmpeg' });
+  await manager.select({ ...selected, model: 'chuangmi.camera.xiaobai' });
+  await assert.rejects(manager.start(), { reason: 'legacy_lan_unavailable' });
+  await delay(80);
+  assert.equal(calls.length, 1);
+  assert.equal(manager.status().state, 'blocked');
+});
+
 test('no selection starts no child and reports a safe not_selected error', async t => {
   const { manager, calls } = await fixture(t);
   await assert.rejects(manager.start(), { reason: 'not_selected' });

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — 2026-11-26
+
+- Add a managed local TUTK video backend for the exact legacy model `chuangmi.camera.xiaobai`. Obtain device-scoped authorization from the selected Mi Home device instead of sending this model through the CS2/vendor lookup.
+- Download the pinned official MIT go2rtc 1.9.15 Linux x64 binary only when a supported legacy camera is selected; verify its fixed size and SHA-256 before execution and on cache reuse. Keep the existing user-imported micam, Java and FFmpeg boundary.
+- Keep credentials in private IPC/config files, authenticate the loopback backend API, and expose the existing loopback MPEG-TS interface to HomeKit and Matter. Confirm real decoded frames before reporting readiness, maintain a live connection, and clean up children on cancellation, shutdown or video loss.
+- Preserve existing CS2 behavior and per-device HomeKit/Matter identities. Legacy support currently provides H264 video and snapshots; audio, talkback, PTZ and night controls remain unavailable for this legacy model.
+- Hardware validation: Synology DS1618+ Homebridge Docker host network, selected local xiaobai, actual 1280×720 H264 decoding and two simultaneous MPEG-TS consumers. This local-model addition does not establish recovery of a different remote CS2 camera's relay connection. Apple Home room/name companion remains deferred.
+
 ## 0.4.4 — 2026-10-26
 
 - Retry temporary Xiaomi device-lookup request failures during stream startup with the existing backoff, instead of permanently blocking the selected camera. Keep authentication, permission, selection and response-format failures blocked.

@@ -43,6 +43,37 @@ The Xiaomi cloud metadata request schemas were independently established from
 static inspection of the public official Mi Home Android application, version
 11.8.707. No APK, DEX, decompiled implementation, Xiaomi application code, or
 third-party application binary is included in this repository or npm package.
+
+The optional legacy-camera backend downloads the unmodified upstream go2rtc
+v1.9.15 Linux amd64 release only when a supported legacy model is selected.
+The executable is verified against its pinned size and SHA-256 before use;
+it is not bundled in the npm package. The cache retains the following license.
+Source and license: https://github.com/AlexxIT/go2rtc/tree/v1.9.15 and
+https://github.com/AlexxIT/go2rtc/blob/v1.9.15/LICENSE .
+
+```text
+MIT License
+
+Copyright (c) 2022 Alexey Khit
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 The adapter implements the narrow rename and existing-room move requests itself.
 Using a local runtime does not establish permission to redistribute it. Users
 must have the right to use their existing files and comply with their notices.
