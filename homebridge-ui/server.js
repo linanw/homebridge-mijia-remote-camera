@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { realpathSync } from 'node:fs';
 import { HomebridgePluginUiServer, RequestError } from '@homebridge/plugin-ui-utils';
+import { readInventory } from './device-inventory.mjs';
 import { RuntimeSetupJob } from '../lib/setup-job.mjs';
 
 const SAFE_REASONS = new Set(['plugin_not_running', 'invalid_request', 'unauthenticated', 'auth_required',
@@ -124,6 +125,10 @@ export async function runUiServer() {
       super();
       const storagePath = this.homebridgeStoragePath;
       if (!storagePath) throw new Error('plugin_not_running');
+      this.onRequest('/device-identifiers', async () => {
+        try { return await readInventory(join(storagePath, 'mijia-remote-camera')); }
+        catch { throw new RequestError('request_failed', { reason: 'storage_failed' }); }
+      });
       const setup = new RuntimeSetupJob({ homebridgeStoragePath: storagePath });
       this.onRequest('/components/import', payload => setup.start(payload));
       this.onRequest('/components/import-status', () => setup.safeStatus());

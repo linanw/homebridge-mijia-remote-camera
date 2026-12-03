@@ -19,6 +19,7 @@ test('legacy provisioning validates exact camera, private LAN target and device 
   const env = { ...process.env };
   delete env.JAVA_TOOL_OPTIONS; delete env._JAVA_OPTIONS; delete env.JDK_JAVA_OPTIONS;
   const built = spawnSync('javac', ['--release', '21', '-cp', jar, '-d', directory,
+    path.join(root, 'backend/CameraInventory.java'),
     path.join(root, 'backend/LegacyProvision.java'), path.join(root, 'test/fixtures/LegacyProvisionProbe.java')],
   { encoding: 'utf8', env, timeout: 15000 });
   assert.equal(built.status, 0, built.stderr);

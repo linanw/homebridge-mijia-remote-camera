@@ -81,7 +81,7 @@ public final class CloudMetadata {
         Home selected = new Home(args[2], args[3], "", false);
         Map<String, Object> value;
         if (args[0].equals("get")) {
-            value = readMetadata(cloud::call, args[5], args[1], selected, args[4], () -> cloud.deviceList(selected));
+            value = readMetadata(cloud::call, args[5], args[1], selected, args[4], () -> CameraInventory.read(cloud, credentials, selected));
         } else {
             String action = args[0].equals("rename64") ? "rename" : args[0];
             String requested = args[0].equals("rename64") ? decodeRename(args[7]) : args[7];
@@ -97,7 +97,7 @@ public final class CloudMetadata {
                 }
                 assertStoredSelection(args[1], args[2], args[3], args[4]);
             };
-            value = writeMetadata(cloud::call, args[5], args[1], selected, args[4], () -> cloud.deviceList(selected),
+            value = writeMetadata(cloud::call, args[5], args[1], selected, args[4], () -> CameraInventory.read(cloud, credentials, selected),
                     action, args[6], requested, sessionGuard);
         }
         value.put("success", true);

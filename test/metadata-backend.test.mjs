@@ -21,6 +21,7 @@ test('cloud metadata Java validates reads and guarded single-write rename/move w
   delete env.JAVA_TOOL_OPTIONS; delete env._JAVA_OPTIONS; delete env.JDK_JAVA_OPTIONS;
   // Compile into the temporary test directory; never replace canonical backend/bridge.jar.
   const built = spawnSync('javac', ['--release', '21', '-cp', jar, '-d', directory,
+    path.join(root, 'backend/CameraInventory.java'),
     path.join(root, 'backend/CloudMetadata.java'), path.join(root, 'test/fixtures/CloudMetadataProbe.java'),
     path.join(root, 'test/fixtures/CloudMetadataWriteProbe.java'),
     path.join(root, 'test/fixtures/CloudMetadataOutputProbe.java')], { encoding: 'utf8', env, timeout: 15000 });

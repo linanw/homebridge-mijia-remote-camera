@@ -126,7 +126,7 @@ public final class Bridge {
         if (args.length < 4) throw new Failure(7, "invalid_request");
         Home home = new Home(identifier(args[2]), identifier(args[3]), "", false);
         if (action.equals("stream")) progress(Stage.DEVICE_LOOKUP);
-        List<Device> cameras = request(() -> cloud.deviceList(home)).stream().filter(Device::isCamera).toList();
+        List<Device> cameras = request(() -> CameraInventory.read(cloud, credentials, home)).stream().filter(Device::isCamera).toList();
         if (action.equals("devices") && args.length == 4) {
             emit(Map.of("success", true, "devices", cameras.stream().map(device -> Map.<String, Object>of(
                     "deviceId", device.did(), "name", label(device.name()), "model", label(device.model()),

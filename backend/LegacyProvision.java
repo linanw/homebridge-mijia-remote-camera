@@ -68,7 +68,7 @@ public final class LegacyProvision {
         cloud = new MiCloud(credentials);
         if (!credentials.hasSession()) renew();
         Home home = new Home(args[1], args[2], "", false);
-        Device device = selectDevice(request(() -> cloud.deviceList(home)), args[3]);
+        Device device = selectDevice(request(() -> CameraInventory.read(cloud, credentials, home)), args[3]);
         MissCrypto.Keys keys = MissCrypto.generateKeys();
         try {
             JsonNode reply = request(() -> checkedDevicePassReply(cloud.call("/device/devicepass",

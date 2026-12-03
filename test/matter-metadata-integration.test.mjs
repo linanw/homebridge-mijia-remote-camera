@@ -7,7 +7,8 @@ import path from 'node:path';
 import { createServer } from 'node:net';
 import { createCaseController, installCaseLoopback } from './helpers/matter-case-loopback.mjs';
 import { Invoke, Read, Write } from '@matter/main/protocol';
-import { Status } from '@matter/main/types';
+import { ClusterType, Status } from '@matter/main/types';
+import { PluginMetadata } from '../lib/matterdesk/cluster.mjs';
 import { BasicInformation } from '@matter/main/clusters/basic-information';
 import { createMatterDevice } from '../lib/matter-device.mjs';
 import { MijiaMetadata, MatterMetadataControl } from '../lib/matter-metadata-cluster.mjs';
@@ -50,9 +51,9 @@ test('camera metadata cluster publishes typed snapshots and guarded explicit com
     await controller.start();
     peer = await controller.peers.forDescriptor({ addresses: [{ type: 'udp', ip: '127.0.0.1', port }] });
     await peer.commission({ ...loopback.commissionOptions, pairingCode: camera.pairing().manualPairingCode, autoSubscribe: false, autoStateInitialize: false, onAttestationFailure: true });
-    async function read() {
+    async function read(cluster = MijiaMetadata) {
       const result = {};
-      for await (const chunk of peer.interaction.read({ ...Read(Read.Attribute({ endpoint: 1, cluster: MijiaMetadata })), includeKnownVersions: true, abort: loopback.signal })) {
+      for await (const chunk of peer.interaction.read({ ...Read(Read.Attribute({ endpoint: 1, cluster })), includeKnownVersions: true, abort: loopback.signal })) {
         for await (const item of chunk) if (item.kind === 'attr-value') result[item.path.attributeId] = item.value;
       }
       return result;
@@ -72,6 +73,11 @@ test('camera metadata cluster publishes typed snapshots and guarded explicit com
     }
     assert.ok(loopback.counters.operationalPeers > 0);
     await loopback.reconnect();
+    const generic = await read(ClusterType(PluginMetadata));
+    assert.match(generic[0][0], /^camera-[a-f0-9]{16}$/);
+    assert.equal(generic[0][2], '云端摄像头');
+    assert.equal(generic[1].find(room => room[0] === generic[0][3])[1], '客厅');
+    assert.deepEqual(generic[0xfff9], [0]);
     const initial = await read();
     assert.equal(initial[0][0], identity); assert.equal(initial[0][1], sourceEpoch);
     assert.equal(initial[0][3], '云端摄像头'); assert.equal(initial[0][7], '客厅');
@@ -106,6 +112,29 @@ test('camera metadata cluster publishes typed snapshots and guarded explicit com
     assert.equal(await nodeLabel(), '已确认新名', 'reenabling sync applies the existing confirmed cloud snapshot');
     assert.equal(await invoke('refreshMetadata', { expectedSourceEpoch: randomUUID() }), Status.InvalidInState);
     assert.equal(refreshes, 1);
+    const common = ClusterType(PluginMetadata);
+    const shared = await read(common);
+    const requestKey = randomUUID();
+    const command = Invoke({ endpoint: 1, cluster: common, command: 'setMetadata', fields: {
+      identity: shared[0][0], expectedVersion: shared[0][1], requestKey, name: '共同名称',
+    } });
+    command.batchDuration = false; command.abort = loopback.signal;
+    const outcomes = [];
+    for await (const chunk of peer.interaction.invoke(command)) {
+      for (const item of chunk) if (item.kind === 'cmd-status') outcomes.push(item.status);
+    }
+    assert.deepEqual(outcomes, [Status.Success]);
+    let result;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      result = await read(common);
+      if (result[0][7] === 2) break;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.equal(result[0][2], '共同名称');
+    assert.equal(result[0][5], requestKey);
+    assert.equal(result[0][6], 4, 'missing Apple authorization has a separate destination outcome');
+    assert.equal(result[0][7], 2, 'camera rename was confirmed by Xiaomi readback');
+    assert.equal(mutations, 3);
     assert.ok(loopback.counters.mdnsSuppressed > 0, 'mDNS is unavailable throughout this real CASE test');
     assert.ok(loopback.counters.unicastSent > 0);
   } finally {

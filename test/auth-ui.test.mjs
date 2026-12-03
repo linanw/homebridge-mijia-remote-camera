@@ -18,7 +18,7 @@ class Element {
 
 async function ui({ restartRequired = false, runtime = { state: 'idle', ready: false, region: 'cn' }, clipboard,
   components = { ready: true }, statusError, configs = [{ platform: 'MijiaRemoteCamera', region: 'cn' }],
-  homeList = async () => [{ id: '202', ownerId: '11', name: '异地家庭', shared: false }],
+  deviceInventory = [], homeList = async () => [{ id: '202', ownerId: '11', name: '异地家庭', shared: false }],
   deviceList = async () => [{ deviceId: '801', name: '摄像头', model: 'chuangmi.camera.061a01', online: true }],
   resume = async () => ({ success: true }),
   nightGet = async () => ({ mode: 'auto' }), nightSet = async payload => ({ mode: payload.mode }) } = {}) {
@@ -45,6 +45,7 @@ async function ui({ restartRequired = false, runtime = { state: 'idle', ready: f
     savePluginConfig: async () => { ++saveCalls; },
     request: async (method, payload) => {
       methods.push({ method, payload });
+      if (method === '/device-identifiers') return deviceInventory;
       if (method === '/components') return components;
       if (method === '/status') { if (statusError) throw statusError; return runtime; }
       if (method === '/auth/status') return { state: 'idle' };
@@ -435,4 +436,15 @@ test('feature configuration preserves bridge identity, advanced settings and add
   assert.deepEqual(configs, original);
   assert.match(screen.get('featureState').textContent, /重启摄像头子桥/);
   assert.equal(screen.methods.some(call => call.method === '/night/set'), false);
+});
+
+test('the settings panel renders complete camera IDs as text without requesting discovery or saving configuration', async () => {
+  const screen = await ui({deviceInventory:[{name:'<Room>',id:'9007199254740993123',ip:'192.0.2.2',mac:''},
+    {name:'<Room>',id:'9007199254740993124',ip:'',mac:''}]});
+  const rows = screen.get('networkRows').children.map(row => row.children.map(cell => cell.textContent));
+  assert.deepEqual(rows,[['<Room>','9007199254740993123','192.0.2.2','未提供'],['<Room>','9007199254740993124','未提供','未提供']]);
+  await screen.get('networkRefresh').onclick();
+  assert.equal(screen.methods.filter(call => call.method === '/device-identifiers').length,2);
+  assert.equal(screen.methods.some(call => ['/devices','/homes','/auth/start'].includes(call.method)),false);
+  assert.equal(screen.saveCalls(),0);
 });
