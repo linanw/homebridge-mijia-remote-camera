@@ -38,6 +38,7 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, 'version=' + p.version + '\ndist_tag=' + tag + '\n');
           NODE
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint --if-present
       - run: npm run build --if-present
       - run: npm test

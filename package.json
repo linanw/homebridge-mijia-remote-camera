@@ -1,7 +1,7 @@
 {
   "name": "@linanw/homebridge-mijia-remote-camera",
   "displayName": "米家远程摄像头",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Xiaomi remote camera plugin with HomeKit, experimental Matter streaming and Mi Home name/room sync",
   "license": "MIT",
   "author": "linanw",
@@ -58,7 +58,7 @@
     "@homebridge/plugin-ui-utils": "2.2.6",
     "@matter/main": "0.18.0",
     "@matter/nodejs": "0.18.0",
-    "tar": "7.5.22",
+    "tar": "8.1.0",
     "tough-cookie": "6.0.0",
     "werift": "0.25.1"
   },

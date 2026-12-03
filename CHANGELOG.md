@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3 — 2026-12-03
+
+- Update the private runtime importer to node-tar 8.1.0. The previous dependency failed the project's production dependency audit.
+- This patch includes the device ID/network panel and shared MatterDesk camera metadata from 0.5.2. It uses the same private runtime bundle, camera identity, HomeKit pairing and Matter fabric data.
+- Linux validation covered the dependency audit, runtime import fixtures, local Homebridge settings, and rollback. Camera and Apple Home account writes were not performed on production hardware during release testing.
+
 ## 0.5.2 — 2026-12-03
 
 - Homebridge settings now show each discovered camera and its complete Xiaomi DID, last reported IP and MAC, including offline cameras and existing selected-camera records. The panel uses local data from the normal discovery process.
