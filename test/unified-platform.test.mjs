@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, mkdir, writeFile, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MijiaPlatform } from '../lib/unified-platform.mjs';
@@ -185,6 +185,16 @@ test('account authorization is pinned to one Xiaomi account and isolated by regi
   const commit = hooks.get(join(root, 'accounts', 'one'));
   await assert.rejects(commit({ userId: '999', region: 'cn' }), error => error instanceof AuthError && error.reason === 'account_mismatch');
   await assert.rejects(accounts.call('one', 'discover'), { reason: 'auth_in_progress' });
+  assert.deepEqual(await accounts.call('two', 'discover'), { devices: [] });
+  // A redirected or unreadable credential file is treated as an unavailable
+  // account without hiding the other profiles or their authenticated sessions.
+  await credentials(root, 'broken', '101', 'cn');
+  const broken = join(root, 'accounts', 'broken', '.micam', 'credentials.json');
+  await rm(broken);
+  await symlink(join(root, 'accounts', 'one', '.micam', 'credentials.json'), broken);
+  accounts.register(account('broken'));
+  assert.equal(accounts.list().find(profile => profile.id === 'broken').authenticated, false);
+  await assert.rejects(accounts.call('broken', 'discover'), { reason: 'authentication_required' });
   assert.deepEqual(await accounts.call('two', 'discover'), { devices: [] });
   await commit({ userId: '100', region: 'cn' });
   const output = JSON.stringify(accounts.list());

@@ -28,6 +28,7 @@ class Element {
   replaceChildren(){this.children=[];this.value='';}
   append(value){this.children.push(value);if(this.children.length===1)this.value=value.value;}
   removeAttribute(name){delete this[name];}
+  setAttribute(name,value){this[name]=value;}
 }
 async function screen({configs, discover, legacy, accounts=[a,b], cameras=[], inventory=[],importCandidates=[]}={}) {
   const html=await readFile(new URL('../homebridge-ui/public/index.html',import.meta.url),'utf8');
@@ -165,6 +166,20 @@ test('camera operations target the selected account and device, with selection-s
   ui.get('enableNightVision').checked=true;await ui.get('saveFeatures').onclick();
   assert.equal(ui.stored()[0].devices[0].enableNightVision,undefined);
   assert.equal(ui.stored()[0].devices[1].enableNightVision,true);
+});
+
+
+test('polling an unchanged device list retains the existing buttons and option nodes',async()=>{
+  const ui=await screen({configs:[{platform:'MijiaRemoteCamera',accounts:[a,b],devices:[cam,fan]}],
+    cameras:[{...cam,state:'ready',ready:true}],discover:discovery});
+  await ui.get('profileDiscover').onclick();
+  const enabled=action(ui.get('unifiedEnabled').children[0],4);
+  const profileOption=ui.get('profile').children[0];
+  const discovered=action(ui.get('unifiedDiscovered').children[0],4);
+  await ui.intervals[0]();
+  assert.equal(action(ui.get('unifiedEnabled').children[0],4),enabled);
+  assert.equal(ui.get('profile').children[0],profileOption);
+  assert.equal(action(ui.get('unifiedDiscovered').children[0],4),discovered);
 });
 
 test('unified server validates scopes and only returns safe discovery and status views',async()=>{

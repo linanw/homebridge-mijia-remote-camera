@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-beta.2
+
+- Preserve keyboard interaction while the unified settings page polls for device status, including when switching accounts and households.
+- Refine mobile controls and dark-mode readability based on rendered settings verification.
+- Treat an unreadable or redirected credential file as an unavailable account, keeping the other authorized account profiles operational.
+
 ## 0.7.0-beta.1
 
 - Expand the original camera platform into a unified Mi Home platform with isolated account/region profiles, multiple homes, and selected camera, fan and lamp devices.
