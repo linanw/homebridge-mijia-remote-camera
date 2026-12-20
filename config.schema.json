@@ -4,18 +4,170 @@
   "singular": true,
   "customUi": true,
   "customUiPath": "./homebridge-ui",
-  "headerDisplay": "首次先从已有本地运行包导入组件，再登录小米账号并选择家庭和摄像头。",
+  "headerDisplay": "管理多个米家账户、地区和家庭中的摄像头、风扇与台灯。登录资料保存在 Homebridge 的私有存储中。",
   "schema": {
     "type": "object",
     "properties": {
       "name": {
         "type": "string",
         "title": "插件名称",
-        "default": "米家远程摄像头"
+        "default": "米家"
       },
       "platform": {
         "type": "string",
         "default": "MijiaRemoteCamera"
+      },
+      "accounts": {
+        "type": "array",
+        "title": "米家账户与地区",
+        "items": {
+          "type": "object",
+          "required": [
+            "id",
+            "label",
+            "region"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "title": "账户配置标识",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "label": {
+              "type": "string",
+              "title": "账户显示名称",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "region": {
+              "type": "string",
+              "title": "米家地区",
+              "enum": [
+                "cn",
+                "sg",
+                "de",
+                "us",
+                "ru",
+                "i2"
+              ]
+            }
+          }
+        }
+      },
+      "devices": {
+        "type": "array",
+        "title": "已启用设备",
+        "items": {
+          "type": "object",
+          "required": [
+            "accountId",
+            "homeId",
+            "homeOwner",
+            "deviceId",
+            "name",
+            "model",
+            "kind"
+          ],
+          "properties": {
+            "accountId": {
+              "type": "string",
+              "title": "账户配置标识",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "homeId": {
+              "type": "string",
+              "title": "米家家庭 ID",
+              "pattern": "^[0-9]{1,30}$"
+            },
+            "homeOwner": {
+              "type": "string",
+              "title": "米家家庭所有者 ID",
+              "pattern": "^[0-9]{1,30}$"
+            },
+            "deviceId": {
+              "type": "string",
+              "title": "米家设备 ID",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$"
+            },
+            "name": {
+              "type": "string",
+              "title": "设备显示名称",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "model": {
+              "type": "string",
+              "title": "设备型号",
+              "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+            },
+            "kind": {
+              "type": "string",
+              "title": "设备类型",
+              "enum": [
+                "camera",
+                "fan",
+                "lamp"
+              ]
+            },
+            "matterPort": {
+              "type": "integer",
+              "title": "摄像头独立 Matter 端口",
+              "minimum": 1024,
+              "maximum": 65535
+            },
+            "homeName": {
+              "type": "string",
+              "title": "家庭名称",
+              "maxLength": 160
+            },
+            "roomName": {
+              "type": "string",
+              "title": "房间名称",
+              "maxLength": 160
+            },
+            "enableMatter": {
+              "type": "boolean",
+              "title": "启用 Matter 摄像头（开发设备）"
+            },
+            "enableAudio": {
+              "type": "boolean",
+              "title": "收听摄像头声音"
+            },
+            "enableTalkback": {
+              "type": "boolean",
+              "title": "启用双向对讲"
+            },
+            "enableNightVision": {
+              "type": "boolean",
+              "title": "在家庭中显示手动／自动夜视开关"
+            },
+            "enablePtzSwitches": {
+              "type": "boolean",
+              "title": "在家庭中显示四个云台方向开关"
+            },
+            "transport": {
+              "type": "string",
+              "title": "设备连接方式",
+              "enum": [
+                "cloud",
+                "lan"
+              ]
+            },
+            "region": {
+              "type": "string",
+              "title": "设备所在地区",
+              "enum": [
+                "cn",
+                "sg",
+                "de",
+                "us",
+                "ru",
+                "i2",
+                "local"
+              ]
+            }
+          }
+        }
       },
       "region": {
         "type": "string",
@@ -116,15 +268,60 @@
         "maxItems": 7,
         "items": {
           "type": "object",
-          "required": ["deviceId", "homeId", "homeOwner", "name", "model", "region", "matterPort"],
+          "required": [
+            "deviceId",
+            "homeId",
+            "homeOwner",
+            "name",
+            "model",
+            "region",
+            "matterPort"
+          ],
           "properties": {
-            "deviceId": { "type": "string", "title": "米家设备 ID", "pattern": "^[0-9]{1,30}$" },
-            "homeId": { "type": "string", "title": "米家家庭 ID", "pattern": "^[0-9]{1,30}$" },
-            "homeOwner": { "type": "string", "title": "米家家庭所有者 ID", "pattern": "^[0-9]{1,30}$" },
-            "name": { "type": "string", "title": "摄像头名称", "minLength": 1, "maxLength": 64 },
-            "model": { "type": "string", "title": "摄像头型号", "pattern": "^[A-Za-z0-9_.-]{1,128}$" },
-            "region": { "type": "string", "title": "米家地区", "enum": ["cn", "sg", "de", "us", "ru", "i2"] },
-            "matterPort": { "type": "integer", "title": "独立 Matter TCP／UDP 端口", "minimum": 1024, "maximum": 65535 }
+            "deviceId": {
+              "type": "string",
+              "title": "米家设备 ID",
+              "pattern": "^[0-9]{1,30}$"
+            },
+            "homeId": {
+              "type": "string",
+              "title": "米家家庭 ID",
+              "pattern": "^[0-9]{1,30}$"
+            },
+            "homeOwner": {
+              "type": "string",
+              "title": "米家家庭所有者 ID",
+              "pattern": "^[0-9]{1,30}$"
+            },
+            "name": {
+              "type": "string",
+              "title": "摄像头名称",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "model": {
+              "type": "string",
+              "title": "摄像头型号",
+              "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+            },
+            "region": {
+              "type": "string",
+              "title": "米家地区",
+              "enum": [
+                "cn",
+                "sg",
+                "de",
+                "us",
+                "ru",
+                "i2"
+              ]
+            },
+            "matterPort": {
+              "type": "integer",
+              "title": "独立 Matter TCP／UDP 端口",
+              "minimum": 1024,
+              "maximum": 65535
+            }
           }
         }
       },

@@ -47,7 +47,7 @@ jobs:
           if (packed.status !== 0) throw new Error('npm pack dry-run failed');
           const files = JSON.parse(packed.stdout)[0].files.map(file => file.path);
           const forbidden = files.filter(file => /(^|\/)(assets|node_modules|\.micam|matter|build)(\/|$)/.test(file)
-            || /(^|\/)(credentials|selection|region)\.json$/.test(file)
+            || /(^|\/)(credentials|selection|region|local-miot|mijia-inventory|profiles|inventory|identities|active-devices|legacy-cameras)\.json$/.test(file)
             || /\.(apk|dex|tgz)$/.test(file)
             || (/\.(jar|so|dll|exe)$/.test(file) && file !== 'backend/bridge.jar'));
           if (forbidden.length) throw new Error(`Unexpected package files: ${forbidden.join(', ')}`);

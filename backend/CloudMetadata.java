@@ -47,7 +47,7 @@ public final class CloudMetadata {
     }
     @FunctionalInterface
     interface Gateway { JsonNode call(String path, Object payload); }
-    private static final class Room {
+    static final class Room {
         final String id;
         String name;
         final Set<String> dids = new TreeSet<>();
@@ -182,14 +182,21 @@ public final class CloudMetadata {
     static Map<String, Object> writeMetadata(Gateway gateway, String accountId, String region, Home selected,
             String did, Supplier<List<Device>> deviceLookup, String action, String baseline, String requested,
             Runnable sessionGuard) {
+        return writeMetadata(gateway, accountId, region, selected, did, deviceLookup, action, baseline, requested, sessionGuard, true);
+    }
+
+    static Map<String, Object> writeMetadata(Gateway gateway, String accountId, String region, Home selected,
+            String did, Supplier<List<Device>> deviceLookup, String action, String baseline, String requested,
+            Runnable sessionGuard, boolean cameraOnly) {
         validateWrite(action, baseline, requested);
         if (!REGIONS.contains(region) || selected == null || accountId == null || did == null
-                || !accountId.matches("(0|[1-9][0-9]{0,29})") || !did.matches("(0|[1-9][0-9]{0,29})")) {
+                || !accountId.matches("(0|[1-9][0-9]{0,29})") || cameraOnly && !did.matches("(0|[1-9][0-9]{0,29})")
+                || did.isBlank() || did.length() > 128 || did.chars().anyMatch(Character::isISOControl)) {
             throw new Failure("invalid_request");
         }
         if (!accountId.equals(selected.ownerId())) throw new Failure("metadata_not_owner");
         sessionGuard.run();
-        Map<String, Object> before = readMetadata(gateway, accountId, region, selected, did, deviceLookup);
+        Map<String, Object> before = readMetadata(gateway, accountId, region, selected, did, deviceLookup, cameraOnly);
         if (!fingerprint(before).equals(baseline)) throw new Failure("metadata_conflict");
         if (action.equals("move")) {
             boolean existing = ((List<?>) before.get("rooms")).stream()
@@ -212,7 +219,7 @@ public final class CloudMetadata {
                 throw new Failure("metadata_unconfirmed");
             }
             sessionGuard.run();
-            after = readMetadata(gateway, accountId, region, selected, did, deviceLookup);
+            after = readMetadata(gateway, accountId, region, selected, did, deviceLookup, cameraOnly);
             sessionGuard.run();
         } catch (RuntimeException uncertain) { throw new Failure("metadata_unconfirmed"); }
         if (!requested.equals(after.get(action.equals("rename") ? "name" : "roomId"))) {
@@ -225,6 +232,11 @@ public final class CloudMetadata {
     /** Schema and expansion follow XiaoMi/ha_xiaomi_home miot_cloud.py get_homeinfos_async. */
     static Map<String, Object> readMetadata(Gateway gateway, String accountId, String region, Home selected,
             String did, Supplier<List<Device>> deviceLookup) {
+        return readMetadata(gateway, accountId, region, selected, did, deviceLookup, true);
+    }
+
+    static Map<String, Object> readMetadata(Gateway gateway, String accountId, String region, Home selected,
+            String did, Supplier<List<Device>> deviceLookup, boolean cameraOnly) {
         JsonNode root = result(gateway, "/v2/homeroom/gethome", Map.of("limit", 150,
                 "fetch_share", true, "fetch_share_dev", true, "plat_form", 0, "app_ver", 9));
         JsonNode home = null;
@@ -281,10 +293,10 @@ public final class CloudMetadata {
         if (devices == null || devices.size() > 20000) throw new Failure("invalid_device_response");
         for (Device device : devices) {
             if (!did.equals(device.did())) continue;
-            if (camera != null || !device.isCamera()) throw new Failure("camera_not_in_home");
+            if (camera != null || cameraOnly && !device.isCamera()) throw new Failure(cameraOnly ? "camera_not_in_home" : "device_not_in_home");
             camera = device;
         }
-        if (camera == null) throw new Failure("camera_not_in_home");
+        if (camera == null) throw new Failure(cameraOnly ? "camera_not_in_home" : "device_not_in_home");
         String roomId = "", roomName = "";
         int total = 0;
         List<Map<String, Object>> outputRooms = new ArrayList<>();
@@ -321,7 +333,7 @@ public final class CloudMetadata {
         if (dids.size() > 20000) throw new Failure("metadata_incomplete");
     }
 
-    private static void appendRooms(Map<String, Room> rooms, JsonNode list, boolean initial) {
+    static void appendRooms(Map<String, Room> rooms, JsonNode list, boolean initial) {
         if (list == null || !list.isArray()) throw new Failure("metadata_incomplete");
         Set<String> seen = new HashSet<>();
         for (JsonNode value : list) {
@@ -344,23 +356,23 @@ public final class CloudMetadata {
             if (room.dids.size() > 20000 || rooms.size() > 1000) throw new Failure("metadata_incomplete");
         }
     }
-    private static boolean more(JsonNode value) {
+    static boolean more(JsonNode value) {
         JsonNode more = value.get("has_more");
         if (more == null || more.isNull()) return false;
         if (more.isBoolean()) return more.booleanValue();
         if (more.isIntegralNumber() && more.canConvertToInt() && (more.intValue() == 0 || more.intValue() == 1)) return more.intValue() == 1;
         throw new Failure("metadata_incomplete");
     }
-    private static String identifier(JsonNode value) {
+    static String identifier(JsonNode value) {
         if (value == null || !(value.isTextual() || value.isIntegralNumber()) || !value.asText().matches("[0-9]{1,30}")) throw new Failure("invalid_home_response");
         return new BigInteger(value.asText()).toString();
     }
-    private static String text(JsonNode value) {
+    static String text(JsonNode value) {
         if (value == null || !value.isTextual() || value.textValue().length() > 1024) throw new Failure("metadata_unavailable");
         String text = value.textValue().replaceAll("\\p{Cc}", " ").strip();
         return text.substring(0, Math.min(text.length(), 160));
     }
-    private static JsonNode result(Gateway gateway, String path, Object payload) {
+    static JsonNode result(Gateway gateway, String path, Object payload) {
         JsonNode response;
         try { response = gateway.call(path, payload); }
         catch (HomeApiException known) { throw known; }

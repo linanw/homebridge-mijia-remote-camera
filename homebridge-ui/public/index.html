@@ -2,33 +2,71 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>米家远程摄像头</title>
+  <title>米家</title>
   <style>
     :root{color-scheme:light dark;--ink:#1d2b32;--muted:#65767d;--line:#dce4e4;--panel:#f4f8f7;--accent:#087e72;--accent-soft:#e5f3ed}
-    .ptz-pad{display:grid;grid-template-columns:repeat(3,minmax(70px,110px));gap:8px;justify-content:center;margin:18px 0}.ptz-pad button{min-height:44px}#ptzUp{grid-column:2}#ptzLeft{grid-row:2;grid-column:1}.ptz-center{grid-row:2;grid-column:2;text-align:center;align-self:center}#ptzRight{grid-row:2;grid-column:3}#ptzDown{grid-row:3;grid-column:2}
+    .device-list{border-collapse:collapse;width:100%;text-align:left;margin-top:14px}.device-list th,.device-list td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}.device-list th{font-size:12px;color:var(--muted)}.device-list td button{white-space:nowrap}.ptz-pad{display:grid;grid-template-columns:repeat(3,minmax(70px,110px));gap:8px;justify-content:center;margin:18px 0}.ptz-pad button{min-height:44px}#ptzUp{grid-column:2}#ptzLeft{grid-row:2;grid-column:1}.ptz-center{grid-row:2;grid-column:2;text-align:center;align-self:center}#ptzRight{grid-row:2;grid-column:3}#ptzDown{grid-row:3;grid-column:2}
     *{box-sizing:border-box}body{margin:0;padding:24px;font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:transparent}main{max-width:760px;margin:auto}.eyebrow{font-size:11px;letter-spacing:.16em;color:var(--accent);font-weight:700}h1{font-size:28px;letter-spacing:-.03em;line-height:1.3;margin:7px 0 10px}p{margin:0 0 14px}.intro{color:var(--muted);max-width:600px}.status{display:flex;gap:10px;align-items:center;padding:12px 15px;border:1px solid var(--line);border-radius:12px;margin:22px 0;color:var(--muted)}.dot{height:8px;width:8px;flex:0 0 8px;border-radius:50%;background:#aab9bb}.status[data-live=true] .dot{background:var(--accent)}section{border:1px solid var(--line);border-radius:15px;padding:20px;margin:16px 0}h2{font-size:17px;margin:0 0 14px}.step{font-size:11px;color:var(--accent);font-weight:700;letter-spacing:.1em;margin-bottom:4px}label{display:block;font-size:12px;font-weight:600;margin:14px 0 6px}select,input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit}button,.button{border:0;border-radius:8px;padding:10px 15px;background:var(--accent);color:white;font:inherit;font-size:13px;font-weight:600;line-height:1.4;cursor:pointer;text-decoration:none;display:inline-block}button.secondary{background:var(--panel);color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.4;cursor:default}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:16px}.small{color:var(--muted);font-size:12px}.note{background:var(--panel);border-radius:9px;padding:12px 14px;margin-top:16px}.linkbox{background:var(--accent-soft);border-radius:10px;padding:14px;margin-top:15px}.linkbox p{margin:0 0 10px}.hide{display:none!important}.columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}.error{color:#ad3d2e;white-space:pre-line}#authState{margin-top:12px}.footer{padding:12px 2px 22px}.footer p{margin:0 0 7px}@media(max-width:550px){body{padding:14px}.columns{grid-template-columns:1fr}section{padding:16px}}@media(prefers-color-scheme:dark){:root{--ink:#e5efec;--muted:#a1b5af;--line:#334943;--panel:#22352f;--accent:#24a58e;--accent-soft:#1d3b31}}
   </style>
 </head>
 <body><main>
   <div class="eyebrow">MIJIA · HOMEBRIDGE</div>
-  <h1>米家远程摄像头</h1>
-  <p class="intro">登录你的小米账号，选择家庭和摄像头。视频由此插件连接米家远程中继，再接入 Apple 家庭。</p>
+  <h1>米家</h1>
+  <p class="intro">连接不同账户、地区和家庭中的米家设备，在同一插件中管理摄像头、风扇和台灯。</p>
+  <section id="unifiedMigration">
+    <h2>统一设备管理</h2>
+    <p class="small">一次性导入现有摄像头及其 Matter 端口，随后可以添加其他账户和设备。</p>
+    <div class="row"><button id="migrateUnified" class="secondary">启用统一管理</button><button id="legacyImport" class="secondary">从现有 Homebridge 配置导入设备</button></div><p id="migrationState" class="small" role="status"></p>
+  </section>
+  <div id="unifiedManager" class="hide">
+    <section>
+      <h2>米家账户与地区</h2>
+      <label for="profile">已添加的账户</label>
+      <select id="profile" disabled><option>尚未添加账户</option></select>
+      <div class="row"><button id="profileLogin" disabled>登录／重新授权</button><button id="profileCancel" class="secondary hide">取消</button><button id="profileDiscover" class="secondary" disabled>读取家庭与设备</button><button id="profileUse" class="secondary" disabled>停用账户</button></div>
+      <div id="profileLoginLink" class="linkbox hide"><p>请在小米官方页面完成当前账户的登录确认。</p><a id="profileOfficialLogin" class="button" target="_blank" rel="noopener noreferrer">打开小米官方登录</a></div>
+      <p id="profileState" class="small" role="status"></p>
+      <details><summary>添加账户与地区</summary>
+        <div class="columns"><div><label for="profileLabel">账户显示名称</label><input id="profileLabel" maxlength="128" autocomplete="off" placeholder="例：家庭账户 · 中国"></div><div><label for="profileRegion">米家 App 地区</label><select id="profileRegion"><option value="cn">中国大陆</option><option value="sg">新加坡</option><option value="de">欧洲（德国）</option><option value="us">美国</option><option value="ru">俄罗斯</option><option value="i2">印度</option></select></div></div>
+        <div class="row"><button id="profileAdd">添加账户</button></div>
+      </details>
+    </section>
+    <section>
+      <h2>家庭与设备</h2>
+      <label for="unifiedHome">家庭</label><select id="unifiedHome" disabled><option>读取账户中的家庭</option></select>
+      <div style="overflow-x:auto"><table class="device-list"><thead><tr><th scope="col">设备</th><th scope="col">类型</th><th scope="col">房间</th><th scope="col">状态</th><th scope="col">接入</th></tr></thead><tbody id="unifiedDiscovered"></tbody></table></div>
+      <p id="unifiedDiscoveryState" class="small" role="status">请先登录一个账户并读取设备。</p>
+    </section>
+    <section>
+      <h2>已启用的设备</h2>
+      <div class="row"><button id="unifiedImport" class="secondary">从现有 Homebridge 配置导入设备</button></div>
+      <p class="small">已有局域网风扇和台灯可以导入，设备凭据保留在插件私有目录中。</p>
+      <div style="overflow-x:auto"><table class="device-list"><thead><tr><th scope="col">设备及型号</th><th scope="col">账户及地区</th><th scope="col">类型</th><th scope="col">状态</th><th scope="col">管理</th></tr></thead><tbody id="unifiedEnabled"></tbody></table></div>
+      <p id="unifiedConfigState" class="small" role="status">变更设备列表后，重启 Homebridge 即可应用。</p>
+    </section>
+    <section id="unifiedCameraSelector" class="hide">
+      <h2>摄像头设置</h2>
+      <label for="unifiedCamera">选择摄像头</label><select id="unifiedCamera"></select>
+    </section>
+  </div>
+  <div id="cameraRuntime">
   <div id="runtimeStatus" class="status"><span class="dot"></span><div><span id="runtimeText">正在检查插件状态…</span><div id="connectionDetail" class="small"></div><div id="mediaDetail" class="small"></div><div id="audioDetail" class="small"></div></div></div>
   <div class="row" style="margin:-10px 0 16px"><button id="reconnect" class="secondary" disabled>重新连接摄像头</button><span id="reconnectState" class="small" role="status" aria-live="polite"></span></div>
   <details style="margin:-8px 0 20px"><summary style="cursor:pointer;color:var(--muted)">连接诊断</summary><p class="small" style="margin-top:10px">以下报告只包含连接阶段和状态，可复制用于排查。</p><pre id="diagnosticsReport" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;padding:12px;background:var(--panel);border-radius:8px">尚未读取到连接状态。</pre><button id="copyDiagnostics" class="secondary" disabled>复制脱敏诊断</button><p id="diagnosticsHint" class="small" aria-live="polite" style="margin-top:8px"></p></details>
+  </div>
   <section id="components" class="hide"><div class="step">首次设置 · 本地组件</div><h2>导入已有的运行包</h2>
     <p class="small">请先将你已持有的运行包放入 Homebridge 数据目录，再填写目录内的文件名。导入只读取本地组件并核验完整性，不读取旧包中的账号信息。</p>
     <label for="componentSource">本地运行包文件名或目录内路径</label><input id="componentSource" maxlength="4096" value="homebridge-mijia-remote-camera-0.1.0.tgz" autocomplete="off" spellcheck="false">
     <div class="row"><button id="componentImport">导入并校验组件</button></div><p id="componentState" class="small" role="status" aria-live="polite">运行组件不随公开 npm 包分发；没有已有组件时，此插件暂时不能提供视频。</p>
   </section>
   <section id="bootstrap" class="hide"><div class="step">首次设置</div><h2>先启用插件</h2><p class="small">保存基本配置后，在 Homebridge 首页重新启动。然后回到这里登录小米账号。</p><button id="enable">启用并保存配置</button><div class="row"><button id="check" class="secondary">已重新启动，检查连接</button></div><p id="bootstrapText" class="small" style="margin-top:12px"></p></section>
-  <section><div class="step">01 · 小米账号</div><h2>通过官方页面登录</h2>
+  <section id="legacyAuth"><div class="step">01 · 小米账号</div><h2>通过官方页面登录</h2>
     <label for="region">米家 App 的地区</label><select id="region"><option value="cn">中国大陆</option><option value="sg">新加坡</option><option value="de">欧洲（德国）</option><option value="us">美国</option><option value="ru">俄罗斯</option><option value="i2">印度</option></select>
     <div class="row"><button id="login">生成登录链接</button><button id="cancel" class="secondary hide">取消</button><button id="load" class="secondary">使用已有登录，读取家庭</button></div>
     <div id="loginLink" class="linkbox hide"><p>在已登录小米账号的浏览器中打开此官方页面，并完成确认。</p><a id="officialLogin" class="button" target="_blank" rel="noopener noreferrer">打开小米官方登录</a><p class="small" style="margin-top:10px">此链接只供本次授权，不要转发。无需复制密码或 Cookie。</p></div>
     <div id="authState" class="small"></div>
   </section>
-  <section><div class="step">02 · 选择设备</div><h2>家庭与摄像头</h2><div class="columns"><div><label for="homes">家庭</label><select id="homes" disabled><option>先读取家庭列表</option></select></div><div><label for="devices">摄像头</label><select id="devices" disabled><option>先选择家庭</option></select></div></div>
+  <section id="legacySelection"><div class="step">02 · 选择设备</div><h2>家庭与摄像头</h2><div class="columns"><div><label for="homes">家庭</label><select id="homes" disabled><option>先读取家庭列表</option></select></div><div><label for="devices">摄像头</label><select id="devices" disabled><option>先选择家庭</option></select></div></div>
     <label for="cameraName">Apple 家庭中的名称</label><input id="cameraName" maxlength="64" placeholder="选择摄像头后填写" disabled>
     <div class="row"><button id="save" disabled>使用这台摄像头</button><button id="addCamera" class="secondary" disabled>同时运行这台摄像头</button></div><p id="selectionState" class="small" style="margin-top:12px"></p>
     <p class="small">“使用”更换主摄像头；“同时运行”添加额外摄像头，保留当前主摄像头。保存后重启摄像头子桥生效，最多添加 7 台。</p>
@@ -37,7 +75,7 @@
   </section>
   <section aria-labelledby="networkTitle"><h2 id="networkTitle">设备 ID 和网络信息</h2>
     <div style="overflow-x:auto"><table style="width:100%;text-align:left">
-      <thead><tr><th scope="col">摄像头</th><th scope="col">米家设备 ID</th><th scope="col">设备 IP</th><th scope="col">设备 MAC</th></tr></thead>
+      <thead><tr><th scope="col">设备</th><th id="networkRegionHeading" class="hide" scope="col">地区／家庭</th><th scope="col">米家设备 ID</th><th scope="col">设备 IP</th><th scope="col">设备 MAC</th></tr></thead>
       <tbody id="networkRows"></tbody>
     </table></div>
     <div class="row"><button type="button" id="networkRefresh" class="secondary">刷新设备信息</button><span id="networkStatus" class="small" role="status"></span></div>
@@ -53,7 +91,7 @@
     <p id="metadataState" class="small" role="status" aria-live="polite">正在读取同步状态…</p>
     <p class="small">修改会写入米家；本页只管理当前摄像头，不新建或删除房间。Apple“家庭”的自定义名称和房间不会随插件自动改变。</p>
   </section>
-  <section><div class="step">03 · 声音与夜视</div><h2>摄像头功能</h2>
+  <section id="cameraFeatures"><div class="step">03 · 声音与夜视</div><h2>摄像头功能</h2>
     <label for="nightMode">夜视模式</label><select id="nightMode" disabled><option value="auto">自动</option><option value="on">开启</option><option value="off">关闭</option></select>
     <div class="row"><button id="nightRead" class="secondary">读取夜视状态</button><button id="nightSave" disabled>应用夜视模式</button></div><p id="nightState" class="small" aria-live="polite" style="margin-top:12px">读取摄像头实际模式后可修改。</p>
     <p class="small">Apple“家庭”提供“手动夜视”和“自动夜视”两个互斥开关，分别设置常开和自动模式。关闭当前开启的开关会关闭夜视；两者表示模式，不代表红外灯此刻是否点亮。</p>
@@ -88,7 +126,7 @@
     <div id="matterPairingPanel" class="linkbox hide"><p class="small">配对码仅供管理员在自己的控制器中使用，请勿转发。此处内容不会加入脱敏诊断。</p><label for="matterManualCode">手动配对码</label><input id="matterManualCode" readonly autocomplete="off" spellcheck="false"><label for="matterQrCode">二维码内容（MT:）</label><input id="matterQrCode" readonly autocomplete="off" spellcheck="false"></div>
   </section>
   <div id="error" class="error" role="alert"></div>
-  <div class="footer small"><p>首次连接可能需要一两分钟。提供实时视频、快照、现场声音和双向对讲；夜视模式可在上方控制。</p><p>配件发布后，在“Apple 家庭 → 添加配件 → 更多选项”中选择摄像头，使用摄像头启动日志中的 Setup Code 添加；子桥配对码可能与主桥不同。</p><p>登录数据只保存在 Homebridge 的私有插件目录，不写入插件配置。</p></div>
+  <div class="footer small"><p id="cameraFooter">摄像头提供实时视频、快照、声音和对讲。发布后，在“Apple 家庭 → 添加配件 → 更多选项”中选择摄像头，使用摄像头启动日志的 Setup Code 配对。</p><p>登录数据只保存在 Homebridge 的私有插件目录。</p></div>
 </main>
 <script>
 (() => {
@@ -96,7 +134,8 @@
   const regions = ['cn','sg','de','us','ru','i2'];
   let homes=[], devices=[], loginId, pollTimer, statusTimer, clockTimer, configs=[], connected=false, authBusy=false, regionTouched=false, regionNeedsLogin=false, runtimeRegion='cn', diagnosticValue={}, statusReceivedAt=0, nightBusy=false, nightGeneration=0, reconnectBusy=false;
   let devicesBinding=null, cameraValues=[], additionalBusy=false, configQueue=Promise.resolve();
-  const messages = { plugin_not_running:'插件尚未启动。请先保存配置并重新启动 Homebridge。', auth_required:'需要完成小米登录。',
+  let unifiedMode=false;
+  const messages = {account_mismatch:'此账户与之前绑定的米家账号不同。请在小米官方页面切换到正确账号，或添加一个新账户。',account_conflict:'此账户已绑定到其他地区，请添加新的账户配置。',account_not_found:'未找到此账户配置。',device_not_found:'设备尚未启动，请重新启动 Homebridge。',operation_timeout:'操作超时，请稍后重试。', plugin_not_running:'插件尚未启动。请先保存配置并重新启动 Homebridge。', auth_required:'需要完成小米登录。',
     unauthenticated:'需要完成小米登录。', network_error:'连接小米服务失败，请稍后重试。', request_timeout:'请求超时，请稍后重试。',
     login_expired:'登录链接已过期，请重新生成。', login_not_approved:'小米授权未完成，请重新尝试。', login_cancelled:'本次登录已取消。',
     incomplete_session:'未取得完整的米家会话，请重新授权。', unsafe_url:'小米返回了未支持的登录地址，请重新尝试。',
@@ -152,7 +191,7 @@
     return result;
   }
   function clearMatterPairing(){++matterGeneration;$('matterManualCode').value='';$('matterQrCode').value='';$('matterPairingPanel').classList.add('hide');}
-  function matterReady(){return connected&&!authBusy&&!regionNeedsLogin&&!matterDirty&&!matterRestartPending&&configs[0]?.enableMatter===true&&$('enableMatter').checked&&matterValue.enabled===true&&matterValue.running===true&&matterValue.state==='ready';}
+  function matterReady(){return connected&&!authBusy&&!regionNeedsLogin&&!matterDirty&&!matterRestartPending&&(unifiedMode?activeCamera()?.enableMatter??configs[0]?.enableMatter:configs[0]?.enableMatter)===true&&$('enableMatter').checked&&matterValue.enabled===true&&matterValue.running===true&&matterValue.state==='ready';}
   function renderMatter(){
     const ready=matterReady(), value=matterValue;
     $('matterPairing').disabled=!ready||matterBusy||value.commissioningWindowOpen!==true;
@@ -295,12 +334,19 @@
     const rows = $('networkRows');
     try {
       const devices = await request('/device-identifiers');
+      if (unifiedMode) {
+        for (const device of configuredDevices()) {
+          const region = regionOf(device);
+          if (!devices.some(row => row.id === device.deviceId && (row.region === region || !row.region || (device.transport === 'lan' && row.localMatch === true))))
+            devices.push({name: device.name, id: device.deviceId, region, homeName: device.homeName});
+        }
+      }
       rows.replaceChildren();
       for (const device of devices) {
         const tr = document.createElement('tr');
-        for (const field of ['name', 'id', 'ip', 'mac']) {
+        for (const field of (unifiedMode ? ['name','scope','id','ip','mac'] : ['name','id','ip','mac'])) {
           const cell = document.createElement('td');
-          cell.textContent = device[field] || '未提供';
+          cell.textContent = field === 'scope' ? [regionNames[device.region],device.homeName].filter(Boolean).join(' · ') || '未提供' : device[field] || '未提供';
           tr.append(cell);
         }
         rows.append(tr);
@@ -312,7 +358,15 @@
     } finally { $('networkRefresh').disabled = false; }
   }
   $('networkRefresh').onclick = readDeviceInfo;
-  async function request(path,payload={}){return homebridge.request(path,payload);}
+  async function request(path,payload={}) {
+    if (unifiedMode && path === '/device-identifiers') return unifiedRequest(path, payload);
+    if (unifiedMode && (/^\/(metadata|night|ptz|matter)\//.test(path) || path === '/resume')) {
+      const target = activeCamera();
+      if (!target) throw Error('not_selected');
+      return unifiedRequest(path, {...payload, accountId:target.accountId, deviceId:target.deviceId});
+    }
+    return homebridge.request(path,payload);
+  }
   function options(select,items,render,empty){select.replaceChildren(); if(!items.length){const option=document.createElement('option');option.textContent=empty;select.append(option);select.disabled=true;return;} items.forEach((item,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=render(item);select.append(option)});select.disabled=false;}
   function chosenHome(){return homes[Number($('homes').value)];}
   function chosenDevice(){return devices[Number($('devices').value)];}
@@ -360,7 +414,7 @@
       const next=update(base[0]||{platform:'MijiaRemoteCamera',name:'米家远程摄像头',region:$('region').value});
       if(!next)return false;
       const updated=[next,...base.slice(1)];await homebridge.updatePluginConfig(updated);await homebridge.savePluginConfig();
-      configs=updated;renderAdditionalCameras();return true;
+      configs=updated;renderAdditionalCameras();if(unifiedMode)renderManager();return true;
     });
     configQueue=result.catch(()=>{});return result;
   }
@@ -402,7 +456,7 @@
   }
   function setLoginBusy(busy){authBusy=busy;if(busy||regionNeedsLogin)resetMetadata();$('login').disabled=busy||!connected; $('load').disabled=busy||!connected||regionNeedsLogin; $('region').disabled=busy; $('cancel').classList.toggle('hide',!busy);renderMatter();renderPtz();renderReconnect();renderAdditionalControls();}
   function hideLoginLink(){$('loginLink').classList.add('hide');$('officialLogin').removeAttribute('href');}
-  async function status(){try{const value=await request('/status');connected=true;$('components').classList.add('hide');$('bootstrap').classList.add('hide');if(regions.includes(value.region)){runtimeRegion=value.region;if(!regionTouched&&!authBusy)$('region').value=runtimeRegion;}regionNeedsLogin=$('region').value!==runtimeRegion;matterValue=safeMatterStatus(value.matter);cameraValues=Array.isArray(value.cameras)?value.cameras.filter(record).slice(0,8).map(camera=>({name:displayText(camera.name,'米家摄像头'),model:displayText(camera.model,'型号未提供'),primary:camera.primary===true,...(numericId(camera.deviceId)?{deviceId:camera.deviceId}:{}),...safeDiagnostics(camera)})):[];renderCameraConnections();setLoginBusy(authBusy);diagnosticValue=safeDiagnostics(value);statusReceivedAt=Date.now();$('diagnosticsReport').textContent=JSON.stringify(diagnosticValue,null,2);$('copyDiagnostics').disabled=false;renderRuntime();renderMatter();await readPtzCapabilities();await readMetadataStatus();}catch(error){connected=false;cameraValues=[];renderCameraConnections();renderAdditionalControls();resetMetadata();resetPtz();matterValue={};clearMatterPairing();renderMatter();renderReconnect();$('login').disabled=true;$('load').disabled=true;$('runtimeStatus').dataset.live='false';$('runtimeText').textContent='等待插件启动';$('connectionDetail').textContent='';$('mediaDetail').textContent='';showError(error);}}
+  async function legacyStatus(){try{const value=await request('/status');connected=true;$('components').classList.add('hide');$('bootstrap').classList.add('hide');if(regions.includes(value.region)){runtimeRegion=value.region;if(!regionTouched&&!authBusy)$('region').value=runtimeRegion;}regionNeedsLogin=$('region').value!==runtimeRegion;matterValue=safeMatterStatus(value.matter);cameraValues=Array.isArray(value.cameras)?value.cameras.filter(record).slice(0,8).map(camera=>({name:displayText(camera.name,'米家摄像头'),model:displayText(camera.model,'型号未提供'),primary:camera.primary===true,...(numericId(camera.deviceId)?{deviceId:camera.deviceId}:{}),...safeDiagnostics(camera)})):[];renderCameraConnections();setLoginBusy(authBusy);diagnosticValue=safeDiagnostics(value);statusReceivedAt=Date.now();$('diagnosticsReport').textContent=JSON.stringify(diagnosticValue,null,2);$('copyDiagnostics').disabled=false;renderRuntime();renderMatter();await readPtzCapabilities();await readMetadataStatus();}catch(error){connected=false;cameraValues=[];renderCameraConnections();renderAdditionalControls();resetMetadata();resetPtz();matterValue={};clearMatterPairing();renderMatter();renderReconnect();$('login').disabled=true;$('load').disabled=true;$('runtimeStatus').dataset.live='false';$('runtimeText').textContent='等待插件启动';$('connectionDetail').textContent='';$('mediaDetail').textContent='';showError(error);}}
   $('reconnect').onclick=async()=>{if(!reconnectAllowed())return;reconnectBusy=true;renderReconnect();clearError();$('reconnectState').textContent='正在请求重新连接…';try{await request('/resume');await status();$('reconnectState').textContent='已请求重新连接，进度见上方。';}catch(error){$('reconnectState').textContent='重新连接请求未完成。';showError(error,connectionMessages);}finally{reconnectBusy=false;renderReconnect();}};
   $('copyDiagnostics').onclick=async()=>{try{if(typeof navigator==='undefined'||typeof navigator.clipboard?.writeText!=='function')throw Error('clipboard_unavailable');await navigator.clipboard.writeText($('diagnosticsReport').textContent);$('diagnosticsHint').textContent='已复制脱敏诊断。';}catch{$('diagnosticsHint').textContent='浏览器无法自动复制，请手动选中上方诊断报告并复制。';}};
   async function loadHomes(){devicesBinding=null;renderAdditionalControls();resetPtz(true);clearMatterPairing();clearError();$('selectionState').textContent='正在读取家庭…';try{const response=await request('/homes');homes=Array.isArray(response)?response:(response.homes||[]);options($('homes'),homes,home=>(home.name||'未命名家庭')+(home.shared?' · 共享家庭':''),'当前地区没有可访问的家庭');$('selectionState').textContent=homes.length?'请选择目标家庭。':'请检查地区及账号的家庭访问权限。';devices=[];options($('devices'),[],()=>'', '先选择家庭');$('save').disabled=true;$('cameraName').disabled=true;if(homes.length)await loadDevices();}catch(error){$('selectionState').textContent='';showError(error);}}
@@ -490,7 +544,7 @@
   };
   $('region').onchange=()=>{resetNight();regionTouched=true;regionNeedsLogin=$('region').value!==runtimeRegion;setLoginBusy(authBusy);$('authState').textContent=regionNeedsLogin?'已切换地区，请生成新登录链接后读取家庭。':'';}; $('load').onclick=loadHomes; $('homes').onchange=loadDevices; $('devices').onchange=deviceChanged;
   $('save').onclick=async()=>{const home=chosenHome(),device=chosenDevice();if(!home||!device)return;resetMetadata();resetPtz(true);clearMatterPairing();clearError();$('save').disabled=true;try{const result=await request('/select',{homeId:String(home.id),homeOwner:String(home.ownerId),deviceId:String(device.deviceId||device.did),name:$('cameraName').value.trim()||device.name,model:device.model,region:$('region').value});resetNight();void readDeviceInfo();ptzSelectionDirty=Boolean(result.restartRequired);$('selectionState').textContent=result.restartRequired?'已保存新的摄像头。请重启 Homebridge 使配件变更生效。':'选择已保存，正在连接摄像头。配对码见摄像头启动日志中的 Setup Code。';await status();}catch(error){showError(error);}finally{$('save').disabled=false;}};
-  $('enable').onclick=async()=>{clearError();try{if(!configs.length){configs=[{platform:'MijiaRemoteCamera',name:'米家远程摄像头',region:$('region').value}];await homebridge.updatePluginConfig(configs);}await homebridge.savePluginConfig();$('bootstrapText').textContent='已保存。请在 Homebridge 首页重新启动，再回到这里检查连接。';}catch(error){showError(error);}};
+  $('enable').onclick=async()=>{clearError();try{if(!configs.length){configs=[{platform:'MijiaRemoteCamera',name:'米家',accounts:[],devices:[]}];await homebridge.updatePluginConfig(configs);}await homebridge.savePluginConfig();$('bootstrapText').textContent='已保存。请在 Homebridge 首页重新启动，再回到这里检查连接。';}catch(error){showError(error);}};
   $('check').onclick=status;
   function resetNight(){resetPtz();clearMatterPairing();++nightGeneration;$('nightMode').disabled=true;$('nightSave').disabled=true;$('nightState').textContent='读取摄像头实际模式后可修改。';}
   async function nightRequest(write=false){
@@ -509,7 +563,8 @@
   let featureSaving=false;
   $('saveFeatures').onclick=async()=>{if(featureSaving)return;featureSaving=true;$('saveFeatures').disabled=$('savePtzFeatures').disabled=true;$('featureState').textContent=$('ptzFeatureState').textContent='正在保存…';try{
     const changes={};for(const key of ['enableAudio','enableTalkback','enableNightVision','enablePtzSwitches'])changes[key]=$(key).checked;
-    await saveConfiguration(primary=>({...primary,...changes}));
+    const target=unifiedMode?activeCamera():null;
+    await saveConfiguration(primary=>unifiedMode?{...primary,devices:(primary.devices||[]).map(device=>sameSelection(device,target)?{...device,...changes}:device)}:{...primary,...changes});
     $('featureState').textContent=$('ptzFeatureState').textContent='配置已保存，请重启摄像头子桥以应用。';
   }catch(error){$('featureState').textContent=$('ptzFeatureState').textContent='配置未能保存，请重试。';showError(error);}finally{featureSaving=false;$('saveFeatures').disabled=$('savePtzFeatures').disabled=false;}};
   $('savePtzFeatures').onclick=$('saveFeatures').onclick;
@@ -517,8 +572,16 @@
   $('saveMatter').onclick=async()=>{clearMatterPairing();try{
     const port=Number($('matterPort').value), networkInterface=$('matterInterface').value.trim();
     if(!Number.isInteger(port)||port<1024||port>65535||!/^[A-Za-z0-9_.:-]{1,40}$/.test(networkInterface)){ $('matterConfigState').textContent='请填写 1024–65535 的整数端口和有效的网卡名称。';return; }
-    const enabled=$('enableMatter').checked;
+    const enabled=$('enableMatter').checked, targetCamera=unifiedMode?activeCamera():null;
     const saved=await saveConfiguration(primary=>{
+      if(unifiedMode){
+        const target=targetCamera;
+        if(!target)return null;
+        const entries=Array.isArray(primary.devices)?primary.devices:[];
+        if(entries.some(device=>device.kind==='camera'&&!sameSelection(device,target)&&device.matterPort===port)){$('matterConfigState').textContent='此端口已由另一台摄像头使用，请选择不同端口。';return null;}
+        if(!entries.some(device=>sameSelection(device,target)))return null;
+        return {...primary,matterInterface:networkInterface,devices:entries.map(device=>sameSelection(device,target)?{...device,enableMatter:enabled,matterPort:port}:device)};
+      }
       if(Array.isArray(primary.additionalCameras)&&primary.additionalCameras.some(camera=>camera?.matterPort===port)){$('matterConfigState').textContent='此端口已由额外摄像头使用，请选择不同端口。';return null;}
       return {...primary,enableMatter:enabled,matterPort:port,matterInterface:networkInterface};
     });if(!saved)return;matterDirty=false;matterRestartPending=true;
@@ -565,8 +628,441 @@
   }
   for(const direction of ptzDirections)$('ptz'+direction[0].toUpperCase()+direction.slice(1)).onclick=()=>movePtz(direction);
   $('ptzRead').onclick=readPtzCapabilities;
-  async function init(){try{homebridge.hideSchemaForm();void readDeviceInfo();try{const components=await request('/components');if(components.ready===false){$('components').classList.remove('hide');await pollComponentImport();}}catch{}configs=await homebridge.getPluginConfig();if(!Array.isArray(configs))configs=[];for(const key of ['enableAudio','enableTalkback','enableNightVision'])$(key).checked=configs[0]?.[key]!==false;$('enablePtzSwitches').checked=configs[0]?.enablePtzSwitches===true;$('enableTalkback').disabled=!$('enableAudio').checked;$('enableMatter').checked=configs[0]?.enableMatter===true;$('matterPort').value=String(Number.isInteger(configs[0]?.matterPort)?configs[0].matterPort:5540);$('matterInterface').value=typeof configs[0]?.matterInterface==='string'?configs[0].matterInterface:'eth0';const region=configs[0]?.region;if(regions.includes(region))$('region').value=region;if(!configs.length)$('bootstrap').classList.remove('hide');renderAdditionalCameras();await status();try{const pending=await request('/auth/status');if(pending.state==='waiting'){loginId=pending.loginId;setLoginBusy(true);$('authState').textContent='先前的授权仍在等待确认。也可取消后生成新链接。';pollTimer=setTimeout(pollAuth,1000);}}catch{}statusTimer=setInterval(status,5000);clockTimer=setInterval(()=>{if(connected)renderRuntime();},1000);}catch(error){showError(error);}}
-  window.addEventListener('beforeunload',()=>{resetPtz();metadataGeneration++;clearMatterPairing();clearInterval(statusTimer);clearInterval(clockTimer);clearTimeout(pollTimer);clearTimeout(componentTimer);});
+  const regionNames = {local:'局域网',cn:'中国大陆',sg:'新加坡',de:'欧洲（德国）',us:'美国',ru:'俄罗斯',i2:'印度'};
+  const kindNames = {camera:'摄像头',fan:'风扇',lamp:'台灯',unsupported:'暂不支持'};
+  const configuredAccounts = () => Array.isArray(configs[0]?.accounts) ? configs[0].accounts : [];
+  const configuredDevices = () => Array.isArray(configs[0]?.devices) ? configs[0].devices : [];
+  const sameSelection = (a,b) => !!a && !!b && a.accountId===b.accountId && a.homeOwner===b.homeOwner && a.deviceId===b.deviceId;
+  const selectionKey = device => JSON.stringify([device.accountId,device.homeOwner,device.deviceId]);
+  const profiles = new Map();
+  let managementConnected = false, managerBusy = false, profileAuth = null, profileTimer, profileChoice = '';
+  let managerGeneration = 0, discoveredHomes = [], discoveredDevices = [], failedHomes = [], cameraChoice = '';
+  let managedRuntimeDevices=[], managedCameraStatuses=[];
+  let cameraStatusGeneration = 0, statusInProgress = false;
+  const currentProfile = () => profiles.get(profileChoice);
+  const activeCamera = () => configuredDevices().find(device => device.kind==='camera' && selectionKey(device)===cameraChoice);
+
+  function unifiedRequest(path,payload={}) { return homebridge.request('/unified'+path,payload); }
+  function accountConfig(account) { return {id:account.id,label:account.label,region:account.region}; }
+  function accountSaved(id) { return configuredAccounts().some(account=>account.id===id); }
+  function addAccount(accounts,account) {
+    return accounts.some(value=>value.id===account.id) ? accounts : [...accounts,accountConfig(account)];
+  }
+  function regionOf(device) { if(device.transport==='lan')return 'local';return profiles.get(device.accountId)?.region || configuredAccounts().find(account=>account.id===device.accountId)?.region || device.region; }
+  function samePhysical(a,b) {
+    return regionOf(a)===regionOf(b) && a.deviceId===b.deviceId;
+  }
+  function transportDuplicate(a,b) {
+    return (a.transport==='lan')!==(b.transport==='lan')&&a.deviceId===b.deviceId&&a.model===b.model;
+  }
+  function cameraPort(entries,primary) {
+    const start = Number.isInteger(primary.matterPort) ? primary.matterPort : 5540;
+    const used = new Set(entries.filter(device=>device.kind==='camera').map(device=>device.matterPort));
+    for(let offset=0;offset<64512;offset++) {
+      const candidate=1024+((start-1024+offset)%64512);
+      if(!used.has(candidate))return candidate;
+    }
+    throw Error('matter_configuration_invalid');
+  }
+  function selectedOption(select,items,key,text,placeholder,preferred) {
+    select.replaceChildren();
+    if(!items.length) {
+      const option=document.createElement('option');option.textContent=placeholder;option.value='';select.append(option);select.value='';
+      return '';
+    }
+    for(const item of items) {
+      const option=document.createElement('option');option.value=key(item);option.textContent=text(item);select.append(option);
+    }
+    const selected=items.some(item=>key(item)===preferred)?preferred:key(items[0]);
+    select.value=selected;
+    return selected;
+  }
+  function tableText(row,text) {
+    const cell=document.createElement('td');cell.textContent=text;row.append(cell);
+    return cell;
+  }
+  function tableButton(row,text,disabled,action) {
+    const cell=tableText(row,'');
+    const button=document.createElement('button');button.type='button';button.classList.add('secondary');
+    button.textContent=text;button.disabled=disabled;button.onclick=action;cell.append(button);
+  }
+  function updateProfileRows(values) {
+    profiles.clear();
+    for(const account of configuredAccounts()) profiles.set(account.id,{...account,authenticated:false});
+    for(const account of Array.isArray(values)?values:[]) {
+      if(account.id==='legacy'&&!account.authenticated&&!account.configured&&!accountSaved(account.id))continue;
+      profiles.set(account.id,account);
+    }
+  }
+  function renderProfiles() {
+    for(const account of configuredAccounts()) if(!profiles.has(account.id)) profiles.set(account.id,{...account,authenticated:false});
+    const preferred=profileChoice;
+    profileChoice=selectedOption($('profile'),[...profiles.values()],account=>account.id,
+      account=>`${account.label} · ${regionNames[account.region]||account.region} · ${account.authenticated?'已登录':'待登录'}${accountSaved(account.id)?'':' · 未启用'}`,'尚未添加账户',preferred);
+    if(preferred!==profileChoice) clearDiscovery();
+    const account=currentProfile();
+    const blocked=managerBusy||!!profileAuth||!managementConnected;
+    $('profile').disabled=!!profileAuth||managerBusy||!profiles.size;
+    $('profileAdd').disabled=blocked;$('unifiedImport').disabled=blocked;
+    $('profileLogin').disabled=blocked||!account;
+    $('profileDiscover').disabled=blocked||!account;
+    $('profileUse').disabled=blocked||!account;
+    $('profileUse').textContent=account&&accountSaved(account.id)?'停用账户':'启用账户';
+    $('profileCancel').classList.toggle('hide',!profileAuth);
+  }
+  function clearDiscovery() {
+    ++managerGeneration;discoveredHomes=[];discoveredDevices=[];failedHomes=[];
+    $('unifiedHome').replaceChildren();$('unifiedHome').disabled=true;
+    $('unifiedDiscovered').replaceChildren();
+    $('unifiedDiscoveryState').textContent='请读取所选账户中的家庭与设备。';
+  }
+  function renderDiscovered() {
+    const key=$('unifiedHome').value;
+    const rows=$('unifiedDiscovered');rows.replaceChildren();
+    const values=discoveredDevices.filter(device=>!key||JSON.stringify([device.homeOwner,device.homeId])===key);
+    for(const device of values) {
+      const row=document.createElement('tr');
+      tableText(row,device.name+' · '+device.model+' · ID '+device.deviceId);
+      tableText(row,kindNames[device.kind]||'暂不支持');
+      tableText(row,[device.homeName,device.roomName].filter(Boolean).join(' · ')||'未分房');
+      tableText(row,device.online===false?'离线':device.online===true?'在线':'状态未知');
+      const enabled=configuredDevices().some(value=>samePhysical(value,device));
+      const otherTransport=configuredDevices().some(value=>transportDuplicate(value,device));
+      const supported=['camera','fan','lamp'].includes(device.kind)&&/^[A-Za-z0-9_.-]{1,128}$/.test(device.model);
+      tableButton(row,enabled?'已启用':otherTransport?'已通过其他连接启用':supported?'启用':'暂不可用',enabled||otherTransport||!supported||managerBusy||!managementConnected,()=>enableDevice(device));
+      rows.append(row);
+    }
+    if(discoveredHomes.length) {
+      const failures=failedHomes.filter(home=>!key||JSON.stringify([home.homeOwner,home.homeId])===key);
+      $('unifiedDiscoveryState').textContent=(values.length?`共 ${values.length} 台设备。`:'此家庭暂未返回设备。')+
+        (failures.length?` ${failures.length} 个家庭暂时无法完整读取，可能显示上次缓存。`:'');
+    }
+  }
+  function renderEnabled() {
+    const rows=$('unifiedEnabled');rows.replaceChildren();
+    for(const device of configuredDevices()) {
+      const row=document.createElement('tr');
+      const account=profiles.get(device.accountId);
+      tableText(row,[device.name,device.model,device.homeName].filter(Boolean).join(' · '));
+      tableText(row,device.transport==='lan'?'局域网 · 本地连接':[account?.label||device.accountId,regionNames[regionOf(device)]].filter(Boolean).join(' · '));
+      tableText(row,kindNames[device.kind]||'暂不支持');
+      const current=managedRuntimeDevices.find(value=>value.accountId===device.accountId&&value.deviceId===device.deviceId);
+      const camera=managedCameraStatuses.find(value=>value.accountId===device.accountId&&value.deviceId===device.deviceId);
+      const state=device.kind==='camera'&&camera?(camera.ready&&camera.videoReceived?'视频已连接':camera.state==='retrying'?'正在重试':camera.ready?'等待视频':'连接未就绪'):
+        current?.online===true?(device.transport==='lan'?'局域网在线':'米家在线'):current?.online===false?(device.transport==='lan'?'局域网离线':'米家离线'):'等待状态';
+      tableText(row,state);
+      tableButton(row,'移除',managerBusy,()=>disableDevice(device));
+      rows.append(row);
+    }
+    if(!configuredDevices().length) {
+      const row=document.createElement('tr'),cell=tableText(row,'尚未启用设备。');cell.colSpan=5;rows.append(row);
+    }
+  }
+  function resetCameraControls() {
+    ++cameraStatusGeneration;resetNight();resetMetadata();ptzSelectionDirty=false;
+    diagnosticValue={};matterValue={};connected=false;matterDirty=false;
+    $('diagnosticsReport').textContent='尚未读取到摄像头连接状态。';
+    $('copyDiagnostics').disabled=true;renderMatter();renderReconnect();renderPtz();renderRuntime();
+    const camera=activeCamera();
+    if(camera) {
+      for(const key of ['enableAudio','enableTalkback','enableNightVision'])$(key).checked=(camera[key]??configs[0]?.[key])!==false;
+      for(const key of ['enablePtzSwitches','enableMatter'])$(key).checked=(camera[key]??configs[0]?.[key])===true;
+      $('enableTalkback').disabled=!$('enableAudio').checked;
+      $('matterPort').value=String(camera.matterPort||configs[0]?.matterPort||5540);
+      $('matterInterface').value=configs[0]?.matterInterface||'eth0';
+    }
+  }
+  function renderCameras() {
+    const cameras=configuredDevices().filter(device=>device.kind==='camera');
+    const preferred=cameraChoice;
+    cameraChoice=selectedOption($('unifiedCamera'),cameras,selectionKey,
+      camera=>[camera.name,profiles.get(camera.accountId)?.label,regionNames[regionOf(camera)],camera.homeName].filter(Boolean).join(' · '),
+      '尚未启用摄像头',preferred);
+    const available=!!activeCamera();
+    $('unifiedCameraSelector').classList.toggle('hide',!available);
+    for(const section of ['cameraRuntime','metadataSection','cameraFeatures','ptzSection','matterSection','cameraFooter'])
+      $(section).classList.toggle('hide',!available);
+    if(preferred!==cameraChoice)resetCameraControls();
+  }
+  function renderManager() {
+    renderProfiles();renderDiscovered();renderEnabled();renderCameras();
+  }
+  function setManagerBusy(busy) { managerBusy=busy;renderManager(); }
+  function setUnifiedMode() {
+    unifiedMode=true;
+    for(const section of ['unifiedMigration','legacyAuth','legacySelection'])$(section).classList.add('hide');
+    $('unifiedManager').classList.remove('hide');
+    $('networkRegionHeading').classList.remove('hide');
+    renderManager();
+  }
+
+  async function loadUnifiedDevices(account=currentProfile()) {
+    if(!account||managerBusy||profileAuth||!managementConnected)return;
+    const generation=++managerGeneration;
+    discoveredHomes=[];discoveredDevices=[];failedHomes=[];
+    $('unifiedDiscovered').replaceChildren();$('unifiedHome').disabled=true;
+    $('unifiedDiscoveryState').textContent='正在读取家庭和设备…';
+    clearError();
+    try {
+      const response=await unifiedRequest('/discover',{accountId:account.id});
+      if(generation!==managerGeneration||profileChoice!==account.id)return;
+      discoveredHomes=Array.isArray(response.homes)?response.homes:[];
+      discoveredDevices=Array.isArray(response.devices)?response.devices:[];
+      failedHomes=Array.isArray(response.failedHomes)?response.failedHomes:[];
+      const homeOptions=[{key:'',name:'全部家庭'},...discoveredHomes.map(home=>({
+        key:JSON.stringify([home.homeOwner,home.homeId]),name:discoveredHomes.filter(item=>item.name===home.name).length>1?home.name+' · ID '+home.homeId:home.name
+      }))];
+      selectedOption($('unifiedHome'),homeOptions,home=>home.key,home=>home.name,'尚无家庭','');
+      $('unifiedHome').disabled=!discoveredHomes.length;
+      $('unifiedDiscoveryState').textContent=discoveredHomes.length?'请选择需要接入的设备。':'当前账户与地区未找到家庭。';
+      renderDiscovered();void readDeviceInfo();
+    } catch(error) {
+      if(generation===managerGeneration&&profileChoice===account.id) {
+        $('unifiedDiscoveryState').textContent='未能读取此账户中的设备。已有启用列表保持不变。';
+        showError(error);
+      }
+    }
+  }
+  async function enableDevice(device) {
+    if(managerBusy)return;
+    const account=profiles.get(device.accountId);
+    if(!account||!['camera','fan','lamp'].includes(device.kind)||!/^[A-Za-z0-9_.-]{1,128}$/.test(device.model))return;
+    setManagerBusy(true);clearError();
+    try {
+      const saved=await saveConfiguration(primary=>{
+        const entries=Array.isArray(primary.devices)?primary.devices:[];
+        if(entries.some(value=>samePhysical(value,device)||transportDuplicate(value,device)))return null;
+        const selection={accountId:account.id,homeId:device.homeId,homeOwner:device.homeOwner,deviceId:device.deviceId,
+          name:device.name,model:device.model,kind:device.kind,homeName:device.homeName,roomName:device.roomName};
+        if(device.kind==='camera')selection.matterPort=cameraPort(entries,primary);
+        return {...primary,accounts:addAccount(primary.accounts||[],account),devices:[...entries,selection]};
+      });
+      if(saved)$('unifiedConfigState').textContent='设备已启用。请重新启动 Homebridge 应用设备列表。';
+      void readDeviceInfo();
+    }catch(error){showError(error);}
+    finally{setManagerBusy(false);}
+  }
+  async function disableDevice(device) {
+    if(managerBusy)return;
+    setManagerBusy(true);
+    try {
+      await saveConfiguration(primary=>({...primary,devices:(primary.devices||[]).filter(value=>!sameSelection(value,device))}));
+      $('unifiedConfigState').textContent='已保存移除。重启 Homebridge 后生效。';
+    }catch(error){showError(error);}
+    finally{setManagerBusy(false);}
+  }
+  $('profile').onchange=()=>{profileChoice=$('profile').value;clearDiscovery();renderProfiles();};
+  $('unifiedHome').onchange=renderDiscovered;
+  $('profileDiscover').onclick=()=>loadUnifiedDevices();
+  $('profileAdd').onclick=async()=>{
+    if(managerBusy||profileAuth||!managementConnected)return;
+    const label=$('profileLabel').value.trim(),region=$('profileRegion').value||'cn';
+    if(!label||label.length>128||!regions.includes(region)){$('profileState').textContent='请填写账户显示名称和地区。';return;}
+    setManagerBusy(true);clearError();
+    try {
+      const account=await unifiedRequest('/account/register',{label,region});
+      profiles.set(account.id,account);
+      await saveConfiguration(primary=>({...primary,accounts:addAccount(primary.accounts||[],account)}));
+      profileChoice=account.id;$('profileLabel').value='';clearDiscovery();
+      $('profileState').textContent='账户已添加。请登录此账户，再读取家庭与设备。';
+    } catch(error){showError(error);}
+    finally{setManagerBusy(false);}
+  };
+  $('profileUse').onclick=async()=>{
+    const account=currentProfile();
+    if(!account||managerBusy||profileAuth)return;
+    const saved=accountSaved(account.id);
+    if(saved&&configuredDevices().some(device=>device.accountId===account.id)){
+      $('profileState').textContent='请先移除此账户下已启用的设备。';return;
+    }
+    setManagerBusy(true);
+    try{
+      await saveConfiguration(primary=>{
+        if(saved&&(primary.devices||[]).some(device=>device.accountId===account.id))return null;
+        return {...primary,accounts:saved?(primary.accounts||[]).filter(value=>value.id!==account.id):addAccount(primary.accounts||[],account)};
+      });
+      $('profileState').textContent=saved?'账户已停用。已有登录数据仍可用于以后重新启用。':'账户已启用。';
+    }catch(error){showError(error);}
+    finally{setManagerBusy(false);}
+  };
+  function hideProfileLink() {
+    $('profileLoginLink').classList.add('hide');$('profileOfficialLogin').removeAttribute('href');
+  }
+  function finishProfileLogin(message) {
+    clearTimeout(profileTimer);profileAuth=null;hideProfileLink();$('profileState').textContent=message;renderProfiles();
+  }
+  async function pollProfileAuth(job) {
+    if(profileAuth!==job)return;
+    try {
+      const result=await unifiedRequest('/auth/status',{accountId:job.account.id,loginId:job.loginId});
+      if(profileAuth!==job)return;
+      if(result.state==='waiting'||result.state==='starting'){
+        $('profileState').textContent=`等待小米授权确认，剩余 ${result.remainingSeconds||0} 秒。`;
+        profileTimer=setTimeout(()=>pollProfileAuth(job),1200);return;
+      }
+      if(result.success||result.state==='complete'){
+        finishProfileLogin('登录成功。正在读取此账户的家庭与设备…');
+        await managerStatus();await loadUnifiedDevices(job.account);
+      }else finishProfileLogin(messages[result.reason]||'本次登录未完成，可重新授权。');
+    }catch(error){if(profileAuth===job){finishProfileLogin('本次登录状态未能读取。');showError(error);}}
+  }
+  $('profileLogin').onclick=async()=>{
+    const account=currentProfile();
+    if(!account||managerBusy||profileAuth||!managementConnected)return;
+    clearError();hideProfileLink();clearDiscovery();
+    const job={account};profileAuth=job;renderProfiles();
+    if(activeCamera()?.accountId===account.id) {
+      regionNeedsLogin=true;resetNight();resetMetadata();$('nightRead').disabled=true;renderMatter();renderPtz();
+    }
+    $('profileState').textContent='正在生成官方登录链接…';
+    try{
+      const result=await unifiedRequest('/auth/start',{accountId:account.id,region:account.region});
+      if(profileAuth!==job)return;
+      const url=new URL(result.loginUrl);
+      if(url.protocol!=='https:'||url.username||url.password||url.hash||(url.port&&url.port!=='443')||
+        !(url.hostname==='mi.com'||url.hostname.endsWith('.mi.com')||url.hostname==='xiaomi.com'||url.hostname.endsWith('.xiaomi.com')))throw Error('unsafe_url');
+      job.loginId=result.loginId;$('profileOfficialLogin').href=url.href;$('profileLoginLink').classList.remove('hide');
+      $('profileState').textContent='请在小米官方页面完成此账户的授权。';
+      profileTimer=setTimeout(()=>pollProfileAuth(job),1000);
+    }catch(error){if(profileAuth===job){finishProfileLogin('暂时无法登录。');showError(error);}}
+  };
+  $('profileCancel').onclick=async()=>{
+    const job=profileAuth;if(!job)return;
+    clearTimeout(profileTimer);profileAuth=null;hideProfileLink();setManagerBusy(true);
+    try{await unifiedRequest('/auth/cancel',{accountId:job.account.id,loginId:job.loginId});$('profileState').textContent='已取消授权。已有登录数据保留。';}
+    catch(error){showError(error);}
+    finally{setManagerBusy(false);}
+  };
+  $('unifiedCamera').onchange=()=>{cameraChoice=$('unifiedCamera').value;resetCameraControls();void managerStatus();};
+
+  async function managerStatus() {
+    if(statusInProgress)return;
+    statusInProgress=true;
+    try {
+      const value=await unifiedRequest('/status');
+      managementConnected=true;managedRuntimeDevices=value.devices||[];managedCameraStatuses=value.cameras||[];updateProfileRows(value.accounts);renderManager();
+      $('bootstrap').classList.add('hide');
+      const target=activeCamera(),generation=cameraStatusGeneration;
+      if(!target)return;
+      const camera=(value.cameras||[]).find(item=>item.accountId===target.accountId&&item.deviceId===target.deviceId);
+      connected=!!camera;regionNeedsLogin=profileAuth?.account.id===target.accountId;
+      diagnosticValue=safeDiagnostics(camera||{state:'idle'});matterValue=safeMatterStatus(camera?.matter);
+      statusReceivedAt=Date.now();$('diagnosticsReport').textContent=JSON.stringify(diagnosticValue,null,2);$('copyDiagnostics').disabled=!camera;
+      renderRuntime();renderMatter();renderPtz();
+      if(camera&&!regionNeedsLogin){
+        $('nightRead').disabled=false;
+        await readPtzCapabilities();
+        if(generation===cameraStatusGeneration) await readMetadataStatus();
+      }else{
+        $('runtimeText').textContent=regionNeedsLogin?'正在等待此摄像头所属账户的授权。':'等待 Homebridge 重启并启动此摄像头。';$('nightRead').disabled=true;resetMetadata();resetPtz();
+      }
+    }catch(error){
+      managementConnected=false;connected=false;managedRuntimeDevices=[];managedCameraStatuses=[];renderManager();resetMetadata();resetPtz();matterValue={};
+      renderMatter();renderReconnect();$('runtimeText').textContent='等待插件启动';
+      $('profileState').textContent='统一管理服务尚未启动。请重新启动 Homebridge 后检查连接。';
+      showError(error);
+    }finally{statusInProgress=false;}
+  }
+  async function status() { return unifiedMode?managerStatus():legacyStatus(); }
+  function mergeImported(primary, candidates) {
+    let accounts=Array.isArray(primary.accounts)?primary.accounts:[];
+    const entries=Array.isArray(primary.devices)?[...primary.devices]:[];
+    let added=0;
+    for(const candidate of candidates) {
+      if(!['fan','lamp'].includes(candidate.kind)||!candidate.model)continue;
+      if(entries.some(value=>samePhysical(value,candidate)||transportDuplicate(value,candidate)))continue;
+      if(candidate.transport!=='lan'){
+        const account=accounts.find(value=>value.id===candidate.accountId)||profiles.get(candidate.accountId);
+        const region=candidate.region||account?.region;
+        if(!regions.includes(region)||(account&&account.region!==region)||(!account&&candidate.accountId!=='legacy'))continue;
+        accounts=addAccount(accounts,account||{id:'legacy',label:'原米家账户',region});
+      }
+      const entry={accountId:candidate.accountId,homeId:candidate.homeId,homeOwner:candidate.homeOwner,
+        deviceId:candidate.deviceId,name:candidate.name,model:candidate.model,kind:candidate.kind};
+      if(candidate.region)entry.region=candidate.region;
+      if(candidate.transport==='lan')entry.transport='lan';
+      if(candidate.homeName&&candidate.transport!=='lan')entry.homeName=candidate.homeName;
+      if(candidate.roomName&&candidate.transport!=='lan')entry.roomName=candidate.roomName;
+      entries.push(entry);++added;
+    }
+    return {config:{...primary,accounts,devices:entries},added};
+  }
+  const importNotice=count=>count?`已导入 ${count} 台设备。请重新启动 Homebridge 应用设备列表。`:'没有可新增的现有设备。如需更换连接方式，请先移除已启用的设备。';
+  async function migrateUnified(importExisting=false) {
+    if(unifiedMode||managerBusy)return;
+    managerBusy=true;$('migrateUnified').disabled=true;$('legacyImport').disabled=true;clearError();
+    try {
+      const selection=configs.length?await unifiedRequest('/legacy/selection'):{account:null,devices:[]};
+      const accounts=selection.account?[accountConfig(selection.account)]:[], devices=selection.devices||[];
+      let candidates=[];
+      if(importExisting){
+        const response=await unifiedRequest('/accounts');updateProfileRows(response.accounts);
+        candidates=(await unifiedRequest('/import-existing')).devices||[];
+      }
+      let added=0;
+      await saveConfiguration(primary=>{
+        const migrated={...primary,name:'米家',accounts,devices};
+        if(!importExisting)return migrated;
+        const result=mergeImported(migrated,candidates);added=result.added;return result.config;
+      });
+      setUnifiedMode();
+      $('unifiedConfigState').textContent=importExisting?importNotice(added):
+        '已保存统一管理配置，现有摄像头选择与端口已导入。请重新启动 Homebridge。';
+      await managerStatus();void readDeviceInfo();
+    }catch(error){showError(error);$('migrationState').textContent='未能导入现有配置，请确保插件已经启动。';}
+    finally{managerBusy=false;$('migrateUnified').disabled=false;$('legacyImport').disabled=false;if(unifiedMode)renderManager();}
+  }
+  $('migrateUnified').onclick=()=>migrateUnified();
+  $('legacyImport').onclick=()=>migrateUnified(true);
+  $('unifiedImport').onclick=async()=>{
+    if(managerBusy||profileAuth||!managementConnected)return;
+    setManagerBusy(true);clearError();
+    $('unifiedConfigState').textContent='正在检查现有 Homebridge 设备配置…';
+    try {
+      const profileResponse=await unifiedRequest('/accounts');updateProfileRows(profileResponse.accounts);
+      const response=await unifiedRequest('/import-existing');
+      let added=0;
+      await saveConfiguration(primary=>{
+        const result=mergeImported(primary,response.devices||[]);added=result.added;
+        return added?result.config:null;
+      });
+      $('unifiedConfigState').textContent=importNotice(added);
+      void readDeviceInfo();
+    }catch(error){showError(error);$('unifiedConfigState').textContent='未能导入现有设备。';}
+    finally{setManagerBusy(false);}
+  };
+
+  async function init(){
+    try{
+      homebridge.hideSchemaForm();
+      configs=await homebridge.getPluginConfig();if(!Array.isArray(configs))configs=[];
+      for(const key of ['enableAudio','enableTalkback','enableNightVision'])$(key).checked=configs[0]?.[key]!==false;
+      $('enablePtzSwitches').checked=configs[0]?.enablePtzSwitches===true;
+      $('enableTalkback').disabled=!$('enableAudio').checked;$('enableMatter').checked=configs[0]?.enableMatter===true;
+      $('matterPort').value=String(Number.isInteger(configs[0]?.matterPort)?configs[0].matterPort:5540);
+      $('matterInterface').value=typeof configs[0]?.matterInterface==='string'?configs[0].matterInterface:'eth0';
+      const region=configs[0]?.region;if(regions.includes(region))$('region').value=region;
+      if(Array.isArray(configs[0]?.accounts))setUnifiedMode();
+      void readDeviceInfo();
+      try{const components=await homebridge.request('/components',{});if(components.ready===false){$('components').classList.remove('hide');await pollComponentImport();}}catch{}
+      if(!configs.length)$('bootstrap').classList.remove('hide');
+      renderAdditionalCameras();await status();
+      if(!unifiedMode){
+        try{const pending=await request('/auth/status');if(pending.state==='waiting'){loginId=pending.loginId;setLoginBusy(true);$('authState').textContent='先前的授权仍在等待确认。也可取消后生成新链接。';pollTimer=setTimeout(pollAuth,1000);}}catch{}
+      }else if(currentProfile()){
+        try{
+          const account=currentProfile(),pending=await unifiedRequest('/auth/status',{accountId:account.id});
+          if(pending.state==='waiting'){
+            profileAuth={account,loginId:pending.loginId};renderProfiles();
+            $('profileState').textContent='先前授权仍在等待确认，也可取消并重新生成链接。';
+            const job=profileAuth;profileTimer=setTimeout(()=>pollProfileAuth(job),1000);
+          }
+        }catch{}
+      }
+      statusTimer=setInterval(status,5000);clockTimer=setInterval(()=>{if(connected)renderRuntime();},1000);
+    }catch(error){showError(error);}
+  }
+  window.addEventListener('beforeunload',()=>{resetPtz();metadataGeneration++;clearMatterPairing();clearInterval(statusTimer);clearInterval(clockTimer);clearTimeout(pollTimer);clearTimeout(componentTimer);clearTimeout(profileTimer);});
   init();
 })();
 </script></body></html>

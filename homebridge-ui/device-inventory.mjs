@@ -8,6 +8,8 @@ const hash = text => createHash('sha256').update(text).digest('hex');
 const id = value => typeof value === 'string' && /^[0-9]{1,30}$/.test(value) ? value : '';
 const name = value => typeof value === 'string' ? value.replace(/[\p{Cc}]/gu, ' ').trim().slice(0, 160) : '';
 const ip = value => typeof value === 'string' && !value.includes('%') && isIP(value) ? value : '';
+const deviceId = value => typeof value === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(value) ? value : '';
+const regions = ['cn', 'de', 'us', 'ru', 'sg', 'i2', 'local'];
 
 function mac(value) {
   if (typeof value !== 'string' || !/^(?:[a-f0-9]{12}|[a-f0-9]{2}([:-])(?:[a-f0-9]{2}\1){4}[a-f0-9]{2})$/i.test(value)) return '';
@@ -46,6 +48,37 @@ export async function readInventory(root) {
   }
   if (id(selected?.deviceId) && !rows.has(selected.deviceId)) {
     rows.set(selected.deviceId, { id: selected.deviceId, name: name(selected.name), ip: '', mac: '' });
+  }
+  return [...rows.values()];
+}
+
+/** Unified inventory is written by the running platform. This endpoint never discovers devices. */
+export async function readUnifiedInventory(root) {
+  const cache = await readJson(join(root, 'unified', 'inventory.json'), 4 * 1024 * 1024);
+  if (!Array.isArray(cache)) return readInventory(root);
+  const networkIdentity = device => {
+    const id = deviceId(device?.deviceId), address = ip(device?.ip);
+    return id && address && typeof device.model === 'string' && /^[A-Za-z0-9_.-]{1,128}$/.test(device.model)
+      ? JSON.stringify([id, device.model, address]) : '';
+  };
+  const cloudIdentities = new Set(cache.filter(device => device?.region !== 'local' && regions.includes(device?.region))
+    .map(networkIdentity).filter(Boolean));
+  const localIdentities = new Set(cache.filter(device => device?.region === 'local').map(networkIdentity).filter(Boolean));
+  const legacyCredentials = await readJson(join(root, '.micam', 'credentials.json'));
+  const legacyRows = cache.some(device => device?.accountId === 'legacy' && device.region === legacyCredentials?.region)
+    ? new Map((await readInventory(root)).map(device => [device.id, device])) : new Map();
+  const rows = new Map();
+  for (const device of cache) {
+    const id = deviceId(device?.deviceId);
+    if (!id || !regions.includes(device.region)) continue;
+    if (device.region === 'local' && cloudIdentities.has(networkIdentity(device))) continue;
+    const key = JSON.stringify([device.region, device.homeOwner, device.homeId, id]);
+    const old = device.accountId === 'legacy' && device.region === legacyCredentials?.region ? legacyRows.get(id) : undefined;
+    rows.set(key, {
+      id, name: name(device.name), region: device.region,
+      homeName: name(device.homeName), ip: ip(device.ip) || old?.ip || '', mac: mac(device.mac) || old?.mac || '',
+      ...(device.region !== 'local' && localIdentities.has(networkIdentity(device)) ? { localMatch: true } : {}),
+    });
   }
   return [...rows.values()];
 }

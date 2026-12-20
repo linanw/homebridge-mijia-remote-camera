@@ -15,6 +15,13 @@ matter/
 credentials.json
 selection.json
 region.json
+local-miot.json
+mijia-inventory.json
+profiles.json
+inventory.json
+identities.json
+active-devices.json
+legacy-cameras.json
 .env
 .env.*
 !.env.example

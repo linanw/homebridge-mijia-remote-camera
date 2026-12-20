@@ -1,6 +1,41 @@
-# 米家远程摄像头：独立 Homebridge 插件
+# 米家统一 Homebridge 插件
 
 插件：`@linanw/homebridge-mijia-remote-camera`，平台：`MijiaRemoteCamera`。
+
+## 统一管理（0.7）
+
+一个平台可连接多个米家账户和地区，并同时选择各账户下不同家庭中的摄像头、风扇和台灯。账户配置使用独立标识与固定地区；支持中国大陆（cn）、新加坡（sg）、德国（de）、美国（us）、俄罗斯（ru）和印度（i2）。同一地区的两个账户可以分别登录。设备通过地区与设备 ID 保持稳定身份，家庭变更不会重建配件。
+
+- **摄像头**：沿用下文的 HomeKit 视频、音频、云台、夜视及独立 Matter 摄像头实现。原摄像头配置、Matter 端口和配对记录可在统一管理中导入。
+- **风扇**：读取型号的 MIoT 规格后接入 HomeKit 风扇及原生 Matter Fan。支持开关、调速及型号实际提供的 HomeKit 控制。例如 `zhimi.fan.za5` 支持 100 级调速、摇头、自然风、童锁、指示灯、蜂鸣器及环境传感器。Matter 支持开关和调速。
+- **台灯**：支持 MIoT 开关、亮度和色温（依型号），例如 `yeelink.light.lamp1`。Homebridge 2 上启用子桥的 Matter 功能后，发布原生灯具设备类型。
+- **局域网导入**：可导入现有 xiaomifan 或 mi-led-desk-lamp 配置中的设备。先验证原设备的身份；如果同一设备已通过已授权账户发现，优先使用米家云端。否则，对于已实现的局域网型号，保留原有本地控制。凭据保存在 Homebridge 私有存储中，不写入 UI 返回的数据或新设备配置。局域网设备的米家云端家庭及房间未知，云端名称和房间写入不可用。
+
+升级既有摄像头插件时，打开 Homebridge 插件设置页，点击“统一管理多账户与设备”。确认已导入两台摄像头，再添加各米家账户并完成小米官方授权，按家庭挑选设备。已有本地风扇和台灯可以使用“从现有 Homebridge 配置导入设备”。保存配置并重启子桥。若旧风扇或台灯插件仍发布同一配件，确认新配件可用后停用旧配置；跨插件、跨子桥迁移的配件需要重新绑定 Apple Home 或 MatterDesk。原摄像头的独立 Matter 节点与外置 HomeKit 配件继续使用已有身份。
+
+设备 ID 与网络信息面板读取本地保留的发现结果，包括暂时离线的设备。米家云端连接彼此隔离；单个家庭失败或会话过期时，其他账户和家庭仍可工作。统一设置页支持每台摄像头独立的状态、媒体及配对操作。
+
+新配置示例（ID 为示例值）：
+
+```json
+{
+  "platform": "MijiaRemoteCamera",
+  "name": "米家",
+  "accounts": [
+    { "id": "legacy", "label": "现有账户", "region": "cn" },
+    { "id": "second", "label": "另一账户", "region": "sg" }
+  ],
+  "devices": [
+    { "accountId": "legacy", "homeId": "100", "homeOwner": "200", "deviceId": "300", "name": "摄像头", "model": "chuangmi.camera.061a01", "kind": "camera", "matterPort": 5540 },
+    { "accountId": "second", "homeId": "400", "homeOwner": "500", "deviceId": "600", "name": "台灯", "model": "yeelink.light.lamp1", "kind": "lamp" }
+  ],
+  "enableMatter": true
+}
+```
+
+保留原 Homebridge 存储目录、子桥配置及 `mijia-remote-camera/runtime`。旧配置没有 `accounts` 字段时仍使用之前的摄像头设置流程。新版云端发现及控制同样使用现有合法导入的 micam 运行组件。运行组件和设备凭据不随 npm 包分发。
+
+## 摄像头功能
 
 登录、家庭选择、远程摄像头连接、快照、HomeKit 视频、声音与双向对讲由插件管理，无需独立的 viewer / relay 容器或另一个摄像头插件。摄像头可以位于其他网络。
 

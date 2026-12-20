@@ -5,6 +5,7 @@ import test from 'node:test';
 import { createRequire } from 'node:module';
 import register from '../index.mjs';
 import { MijiaRemoteCameraPlatform, PLUGIN_NAME } from '../lib/platform.mjs';
+import { MijiaPlatform } from '../lib/unified-platform.mjs';
 
 const require = createRequire(import.meta.url);
 const hostRequire = createRequire(require.resolve('homebridge'));
@@ -64,7 +65,7 @@ function fixture(selection = chosen) {
 test('entry point registers the scoped npm plugin with the existing platform alias', () => {
   let registration;
   register({ registerPlatform: (...values) => { registration = values; } });
-  assert.deepEqual(registration, ['@linanw/homebridge-mijia-remote-camera', 'MijiaRemoteCamera', MijiaRemoteCameraPlatform]);
+  assert.deepEqual(registration, ['@linanw/homebridge-mijia-remote-camera', 'MijiaRemoteCamera', MijiaPlatform]);
 });
 
 test('unconfigured plugin starts setup service without publishing a fake camera', async () => {

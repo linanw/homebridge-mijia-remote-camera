@@ -25,6 +25,11 @@ async function verify() {
     const [reply] = await waiting;
     assert.equal(reply.payload.success, true);
     assert.deepEqual(reply.payload.data, []);
+    const waitingUnified = once(child, 'message', { signal });
+    child.send({ action: 'request', path: '/unified/device-identifiers', body: {}, requestId: 2 });
+    const [unified] = await waitingUnified;
+    assert.equal(unified.payload.success, true);
+    assert.deepEqual(unified.payload.data, []);
   } finally {
     child.kill();
     await fs.rm(directory, { recursive: true, force: true });

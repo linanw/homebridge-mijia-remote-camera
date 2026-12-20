@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0-beta.1
+
+- Expand the original camera platform into a unified Mi Home platform with isolated account/region profiles, multiple homes, and selected camera, fan and lamp devices.
+- Use discovered MIoT model capabilities for HomeKit and native Homebridge Matter fan and light endpoints, with independent device state and source metadata readback.
+- Import existing configured local fan and desk lamp devices after verifying their actual model and device identity. Keep cloud discovery as the preferred route when the same physical device is found.
+- Preserve the existing camera aliases, storage, HomeKit identities, Matter identities and ports. Preserve retained inventory when a provider session or home is temporarily unavailable.
+- Add unified settings, local import, per-camera controls and the cache-only device ID/network panel. Keep camera-only configuration compatible.
+
 ## 0.6.0 — 2026-12-20
 
 - Run additional configured cameras independently, so a failing C500 relay does not stop a local Xiaobai camera. Add cameras through the existing settings page without replacing the primary selection.

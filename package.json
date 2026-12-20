@@ -1,8 +1,8 @@
 {
   "name": "@linanw/homebridge-mijia-remote-camera",
-  "displayName": "米家远程摄像头",
-  "version": "0.6.0",
-  "description": "Xiaomi remote camera plugin with HomeKit, experimental Matter streaming and Mi Home name/room sync",
+  "displayName": "米家统一设备",
+  "version": "0.7.0-beta.1",
+  "description": "Unified Mi Home cameras, fans and lights with isolated accounts, regions and homes, HomeKit and Matter",
   "license": "MIT",
   "author": "linanw",
   "publishConfig": {
@@ -19,7 +19,10 @@
     "matter",
     "webrtc",
     "supports-hap",
-    "supports-matter"
+    "supports-matter",
+    "fan",
+    "lamp",
+    "miot"
   ],
   "engines": {
     "node": "^22.13.1 || ^24.0.0",
@@ -58,6 +61,7 @@
     "@homebridge/plugin-ui-utils": "2.2.6",
     "@matter/main": "0.18.0",
     "@matter/nodejs": "0.18.0",
+    "miio-lite": "0.15.7",
     "tar": "8.1.0",
     "tough-cookie": "6.0.0",
     "werift": "0.25.1"

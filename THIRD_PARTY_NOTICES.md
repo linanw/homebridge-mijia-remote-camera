@@ -26,6 +26,13 @@ are separate from the package and retain their original rights and notices.
 - npm resolves `@homebridge/plugin-ui-utils` (MIT), `tough-cookie` (BSD-3-Clause),
   `tar` (BlueOak-1.0.0), and their dependencies separately, under their respective
   licenses. They are not bundled in the published tarball.
+- The optional local fan and lamp adapter uses `miio-lite` 0.15.7 (MIT),
+  installed by npm under its original license, and the public Xiaomi MIoT model
+  catalogue. `miio-lite` is a fork of `miio` (Copyright 2017 Andreas Holstenson)
+  without the legacy CLI dependency. Sources: https://github.com/smarthomefans/miio
+  and https://github.com/aholstenson/miio .
+  The adapter is original code and device credentials are loaded only from
+  an existing private Homebridge configuration or the private local store.
 
 The HomeKit streaming delegate uses Homebridge's public HAP API and requires
 neither `homebridge-camera-ffmpeg` nor an independent relay service.

@@ -71,6 +71,11 @@ final class CameraInventory {
     }
 
     static List<Device> list(Gateway gateway, Home home, Map<String, Map<String, String>> cameras) {
+        return list(gateway, home, cameras, false);
+    }
+
+    /** Include the allowlisted network projection for all devices for the unified provider. */
+    static List<Device> list(Gateway gateway, Home home, Map<String, Map<String, String>> inventory, boolean allDevices) {
         Map<String, Device> devices = new LinkedHashMap<>();
         Set<String> cursors = new HashSet<>();
         String cursor = "";
@@ -96,8 +101,8 @@ final class CameraInventory {
                 if (!item.isObject() || !validKey(did)) throw new HomeApiException("invalid_device_response");
                 Device device = new Device(did, item.path("name").asText(""), item.path("model").asText(""),
                         item.path("localip").asText(null), item.path("isOnline").asBoolean(false));
-                if (devices.putIfAbsent(did, device) == null && device.isCamera() && did.matches("[0-9]{1,30}")) {
-                    cameras.put(did, Map.of("id", did, "name", device.name(), "ip", validIp(item.path("localip").asText("")),
+                if (devices.putIfAbsent(did, device) == null && (allDevices || device.isCamera() && did.matches("[0-9]{1,30}"))) {
+                    inventory.put(did, Map.of("id", did, "name", device.name(), "ip", validIp(item.path("localip").asText("")),
                             "mac", validMac(item.path("mac").asText(""))));
                 }
             }
