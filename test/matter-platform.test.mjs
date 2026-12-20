@@ -97,7 +97,7 @@ test('returning to the published camera restarts its closed Matter service', asy
 
 test('additional cameras have independent transports and retain the original Matter storage', async () => {
   const f = fixture(), options = [], runtimes = [], matterOptions = [];
-  f.platform.config.additionalCameras = [{ deviceId: '404', homeId: '101', homeOwner: '202',
+  f.platform.config.additionalCameras = [{ deviceId: '404', homeId: '111', homeOwner: '222',
     model: 'chuangmi.camera.xiaobai', name: 'Second camera', region: 'cn', matterPort: 5541 }];
   f.platform.runtimeFactory = async value => {
     options.push(value);
@@ -115,6 +115,9 @@ test('additional cameras have independent transports and retain the original Mat
   assert.equal(options[1].accountStoragePath, options[0].storagePath);
   assert.notEqual(options[1].storagePath, options[0].storagePath);
   assert.equal(options[1].services, false);
+  assert.equal(runtimes[0].selected().homeId, '101');
+  assert.equal(runtimes[1].selected().homeId, '111');
+  assert.equal(runtimes[1].selected().homeOwner, '222');
   assert.equal(matterOptions[1].storagePath, matterOptions[0].storagePath);
   assert.notEqual(matterOptions[1].serialNumber, matterOptions[0].serialNumber);
   assert.equal(matterOptions[1].config.matterPort, 5541);
