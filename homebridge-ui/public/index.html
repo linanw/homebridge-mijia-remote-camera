@@ -30,7 +30,10 @@
   </section>
   <section><div class="step">02 · 选择设备</div><h2>家庭与摄像头</h2><div class="columns"><div><label for="homes">家庭</label><select id="homes" disabled><option>先读取家庭列表</option></select></div><div><label for="devices">摄像头</label><select id="devices" disabled><option>先选择家庭</option></select></div></div>
     <label for="cameraName">Apple 家庭中的名称</label><input id="cameraName" maxlength="64" placeholder="选择摄像头后填写" disabled>
-    <div class="row"><button id="save" disabled>使用这台摄像头</button></div><p id="selectionState" class="small" style="margin-top:12px"></p>
+    <div class="row"><button id="save" disabled>使用这台摄像头</button><button id="addCamera" class="secondary" disabled>同时运行这台摄像头</button></div><p id="selectionState" class="small" style="margin-top:12px"></p>
+    <p class="small">“使用”更换主摄像头；“同时运行”添加额外摄像头，保留当前主摄像头。保存后重启摄像头子桥生效，最多添加 7 台。</p>
+    <div id="additionalCameraList" aria-label="已配置的额外摄像头"></div><p id="additionalState" class="small" role="status" aria-live="polite"></p>
+    <div class="note"><strong>每台摄像头的连接状态</strong><div id="cameraConnections" class="small" aria-live="polite">正在读取摄像头状态…</div></div>
   </section>
   <section aria-labelledby="networkTitle"><h2 id="networkTitle">设备 ID 和网络信息</h2>
     <div style="overflow-x:auto"><table style="width:100%;text-align:left">
@@ -92,6 +95,7 @@
   const $ = id => document.getElementById(id);
   const regions = ['cn','sg','de','us','ru','i2'];
   let homes=[], devices=[], loginId, pollTimer, statusTimer, clockTimer, configs=[], connected=false, authBusy=false, regionTouched=false, regionNeedsLogin=false, runtimeRegion='cn', diagnosticValue={}, statusReceivedAt=0, nightBusy=false, nightGeneration=0, reconnectBusy=false;
+  let devicesBinding=null, cameraValues=[], additionalBusy=false, configQueue=Promise.resolve();
   const messages = { plugin_not_running:'插件尚未启动。请先保存配置并重新启动 Homebridge。', auth_required:'需要完成小米登录。',
     unauthenticated:'需要完成小米登录。', network_error:'连接小米服务失败，请稍后重试。', request_timeout:'请求超时，请稍后重试。',
     login_expired:'登录链接已过期，请重新生成。', login_not_approved:'小米授权未完成，请重新尝试。', login_cancelled:'本次登录已取消。',
@@ -312,14 +316,98 @@
   function options(select,items,render,empty){select.replaceChildren(); if(!items.length){const option=document.createElement('option');option.textContent=empty;select.append(option);select.disabled=true;return;} items.forEach((item,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=render(item);select.append(option)});select.disabled=false;}
   function chosenHome(){return homes[Number($('homes').value)];}
   function chosenDevice(){return devices[Number($('devices').value)];}
-  function setLoginBusy(busy){authBusy=busy;if(busy||regionNeedsLogin)resetMetadata();$('login').disabled=busy||!connected; $('load').disabled=busy||!connected||regionNeedsLogin; $('region').disabled=busy; $('cancel').classList.toggle('hide',!busy);renderMatter();renderPtz();renderReconnect();}
+  const numericId=value=>typeof value==='string'&&/^[0-9]{1,30}$/.test(value);
+  const displayText=(value,fallback)=>typeof value==='string'&&value.trim()?value.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,64):fallback;
+  function selectedAdditionalCamera(){
+    const home=chosenHome(),device=chosenDevice();
+    if(!home||!device||!connected||authBusy||regionNeedsLogin)return null;
+    const homeId=String(home.id),homeOwner=String(home.ownerId),deviceId=String(device.deviceId||device.did),region=$('region').value;
+    if(!devicesBinding||devicesBinding.homeId!==homeId||devicesBinding.homeOwner!==homeOwner||devicesBinding.region!==region
+      ||![homeId,homeOwner,deviceId].every(numericId)||!regions.includes(region)
+      ||typeof device.model!=='string'||!/^[A-Za-z0-9_.-]{1,128}$/.test(device.model))return null;
+    return {deviceId,homeId,homeOwner,name:displayText($('cameraName').value,displayText(device.name,'米家摄像头')),model:device.model,region};
+  }
+  function renderAdditionalControls(){$('addCamera').disabled=additionalBusy||!selectedAdditionalCamera();}
+  function renderAdditionalCameras(){
+    const list=$('additionalCameraList');list.replaceChildren();list.textContent='';
+    const entries=Array.isArray(configs[0]?.additionalCameras)?configs[0].additionalCameras:[];
+    for(const value of entries){
+      if(!record(value))continue;
+      const row=document.createElement('div'),name=document.createElement('span'),remove=document.createElement('button');
+      row.classList.add('row');name.textContent=displayText(value.name,'米家摄像头')+' · '+displayText(value.model,'型号未提供');
+      remove.textContent='移除';remove.classList.add('secondary');remove.disabled=additionalBusy;
+      remove.onclick=()=>removeAdditionalCamera(value.deviceId);row.append(name);row.append(remove);list.append(row);
+    }
+    if(!entries.length)list.textContent='尚未配置额外摄像头。';
+    renderAdditionalControls();
+  }
+  function renderCameraConnections(){
+    const list=$('cameraConnections');list.replaceChildren();list.textContent='';
+    for(const value of cameraValues){
+      const row=document.createElement('div');
+      const state=value.ready===true&&value.videoReceived===true?'已收到视频':value.ready===true?'等待视频首帧'
+        :value.state==='starting'?(stageLabels[value.stage]||'正在连接摄像头…'):value.state==='retrying'?'连接中断，正在自动重试'
+        :messages[value.reason]||'尚未收到视频';
+      row.textContent=displayText(value.name,'米家摄像头')+' · '+(value.primary?'主摄像头':'额外摄像头')+' · '+state
+        +(value.matter?.running===true?' · Matter 就绪':'');
+      list.append(row);
+    }
+    if(!cameraValues.length)list.textContent=connected?'此版本尚未提供逐台连接状态。':'暂时无法读取摄像头状态。';
+  }
+  function saveConfiguration(update){
+    const result=configQueue.then(async()=>{
+      const latest=await homebridge.getPluginConfig(),base=Array.isArray(latest)?latest:[];
+      const next=update(base[0]||{platform:'MijiaRemoteCamera',name:'米家远程摄像头',region:$('region').value});
+      if(!next)return false;
+      const updated=[next,...base.slice(1)];await homebridge.updatePluginConfig(updated);await homebridge.savePluginConfig();
+      configs=updated;renderAdditionalCameras();return true;
+    });
+    configQueue=result.catch(()=>{});return result;
+  }
+  function nextMatterPort(primary,entries){
+    const first=Number.isInteger(primary.matterPort)&&primary.matterPort>=1024&&primary.matterPort<=65535?primary.matterPort:5540;
+    const used=new Set([first,...entries.map(value=>value?.matterPort)]);
+    for(let offset=1;offset<64512;offset++){
+      const port=1024+((first-1024+offset)%64512);if(!used.has(port))return port;
+    }
+    return null;
+  }
+  $('addCamera').onclick=async()=>{
+    if(additionalBusy)return;const selected=selectedAdditionalCamera();if(!selected)return;
+    additionalBusy=true;renderAdditionalCameras();$('additionalState').textContent='正在保存额外摄像头…';
+    try{
+      const saved=await saveConfiguration(primary=>{
+        const entries=Array.isArray(primary.additionalCameras)?primary.additionalCameras:[];
+        if(cameraValues.some(value=>value.primary&&value.deviceId===selected.deviceId)){$('additionalState').textContent='这台设备已是主摄像头，无需重复添加。';return null;}
+        if(entries.some(value=>value?.deviceId===selected.deviceId)){$('additionalState').textContent='这台设备已在同时运行列表中，配置保持不变。';return null;}
+        if(entries.length>=7){$('additionalState').textContent='最多同时添加 7 台额外摄像头，请先移除不再使用的设备。';return null;}
+        return {...primary,additionalCameras:[...entries,{...selected,matterPort:nextMatterPort(primary,entries)}]};
+      });
+      if(saved)$('additionalState').textContent='额外摄像头已保存，请重启摄像头子桥以同时运行；现有配对会保留。';
+    }catch{$('additionalState').textContent='额外摄像头配置未能保存，请重试。';}
+    finally{additionalBusy=false;renderAdditionalCameras();}
+  };
+  async function removeAdditionalCamera(deviceId){
+    if(additionalBusy||!numericId(deviceId))return;
+    additionalBusy=true;renderAdditionalCameras();
+    try{
+      const saved=await saveConfiguration(primary=>{
+        const entries=Array.isArray(primary.additionalCameras)?primary.additionalCameras:[];
+        if(!entries.some(value=>value?.deviceId===deviceId))return null;
+        return {...primary,additionalCameras:entries.filter(value=>value?.deviceId!==deviceId)};
+      });
+      if(saved)$('additionalState').textContent='已保存移除，重启摄像头子桥后停止此摄像头；配对记录会保留。';
+    }catch{$('additionalState').textContent='额外摄像头配置未能保存，请重试。';}
+    finally{additionalBusy=false;renderAdditionalCameras();}
+  }
+  function setLoginBusy(busy){authBusy=busy;if(busy||regionNeedsLogin)resetMetadata();$('login').disabled=busy||!connected; $('load').disabled=busy||!connected||regionNeedsLogin; $('region').disabled=busy; $('cancel').classList.toggle('hide',!busy);renderMatter();renderPtz();renderReconnect();renderAdditionalControls();}
   function hideLoginLink(){$('loginLink').classList.add('hide');$('officialLogin').removeAttribute('href');}
-  async function status(){try{const value=await request('/status');connected=true;$('components').classList.add('hide');$('bootstrap').classList.add('hide');if(regions.includes(value.region)){runtimeRegion=value.region;if(!regionTouched&&!authBusy)$('region').value=runtimeRegion;}regionNeedsLogin=$('region').value!==runtimeRegion;matterValue=safeMatterStatus(value.matter);setLoginBusy(authBusy);diagnosticValue=safeDiagnostics(value);statusReceivedAt=Date.now();$('diagnosticsReport').textContent=JSON.stringify(diagnosticValue,null,2);$('copyDiagnostics').disabled=false;renderRuntime();renderMatter();await readPtzCapabilities();await readMetadataStatus();}catch(error){connected=false;resetMetadata();resetPtz();matterValue={};clearMatterPairing();renderMatter();renderReconnect();$('login').disabled=true;$('load').disabled=true;$('runtimeStatus').dataset.live='false';$('runtimeText').textContent='等待插件启动';$('connectionDetail').textContent='';$('mediaDetail').textContent='';showError(error);}}
+  async function status(){try{const value=await request('/status');connected=true;$('components').classList.add('hide');$('bootstrap').classList.add('hide');if(regions.includes(value.region)){runtimeRegion=value.region;if(!regionTouched&&!authBusy)$('region').value=runtimeRegion;}regionNeedsLogin=$('region').value!==runtimeRegion;matterValue=safeMatterStatus(value.matter);cameraValues=Array.isArray(value.cameras)?value.cameras.filter(record).slice(0,8).map(camera=>({name:displayText(camera.name,'米家摄像头'),model:displayText(camera.model,'型号未提供'),primary:camera.primary===true,...(numericId(camera.deviceId)?{deviceId:camera.deviceId}:{}),...safeDiagnostics(camera)})):[];renderCameraConnections();setLoginBusy(authBusy);diagnosticValue=safeDiagnostics(value);statusReceivedAt=Date.now();$('diagnosticsReport').textContent=JSON.stringify(diagnosticValue,null,2);$('copyDiagnostics').disabled=false;renderRuntime();renderMatter();await readPtzCapabilities();await readMetadataStatus();}catch(error){connected=false;cameraValues=[];renderCameraConnections();renderAdditionalControls();resetMetadata();resetPtz();matterValue={};clearMatterPairing();renderMatter();renderReconnect();$('login').disabled=true;$('load').disabled=true;$('runtimeStatus').dataset.live='false';$('runtimeText').textContent='等待插件启动';$('connectionDetail').textContent='';$('mediaDetail').textContent='';showError(error);}}
   $('reconnect').onclick=async()=>{if(!reconnectAllowed())return;reconnectBusy=true;renderReconnect();clearError();$('reconnectState').textContent='正在请求重新连接…';try{await request('/resume');await status();$('reconnectState').textContent='已请求重新连接，进度见上方。';}catch(error){$('reconnectState').textContent='重新连接请求未完成。';showError(error,connectionMessages);}finally{reconnectBusy=false;renderReconnect();}};
   $('copyDiagnostics').onclick=async()=>{try{if(typeof navigator==='undefined'||typeof navigator.clipboard?.writeText!=='function')throw Error('clipboard_unavailable');await navigator.clipboard.writeText($('diagnosticsReport').textContent);$('diagnosticsHint').textContent='已复制脱敏诊断。';}catch{$('diagnosticsHint').textContent='浏览器无法自动复制，请手动选中上方诊断报告并复制。';}};
-  async function loadHomes(){resetPtz(true);clearMatterPairing();clearError();$('selectionState').textContent='正在读取家庭…';try{const response=await request('/homes');homes=Array.isArray(response)?response:(response.homes||[]);options($('homes'),homes,home=>(home.name||'未命名家庭')+(home.shared?' · 共享家庭':''),'当前地区没有可访问的家庭');$('selectionState').textContent=homes.length?'请选择目标家庭。':'请检查地区及账号的家庭访问权限。';devices=[];options($('devices'),[],()=>'', '先选择家庭');$('save').disabled=true;$('cameraName').disabled=true;if(homes.length)await loadDevices();}catch(error){$('selectionState').textContent='';showError(error);}}
-  async function loadDevices(){const home=chosenHome();if(!home)return;resetPtz(true);clearMatterPairing();clearError();$('selectionState').textContent='正在读取此家庭的摄像头…';$('save').disabled=true;try{const response=await request('/devices',{homeId:String(home.id),homeOwner:String(home.ownerId)});devices=Array.isArray(response)?response:(response.devices||[]);options($('devices'),devices,device=>(device.name||device.model||'摄像头')+(device.online===false?' · 离线':''),'此家庭没有摄像头');$('selectionState').textContent='';deviceChanged();void readDeviceInfo();}catch(error){devices=[];options($('devices'),[],()=>'', '读取设备失败');$('selectionState').textContent='';showError(error);}}
-  function deviceChanged(){resetPtz(true);clearMatterPairing();const device=chosenDevice();$('cameraName').disabled=!device;$('save').disabled=!device;$('cameraName').value=device?(device.name||'米家摄像头'):'';}
+  async function loadHomes(){devicesBinding=null;renderAdditionalControls();resetPtz(true);clearMatterPairing();clearError();$('selectionState').textContent='正在读取家庭…';try{const response=await request('/homes');homes=Array.isArray(response)?response:(response.homes||[]);options($('homes'),homes,home=>(home.name||'未命名家庭')+(home.shared?' · 共享家庭':''),'当前地区没有可访问的家庭');$('selectionState').textContent=homes.length?'请选择目标家庭。':'请检查地区及账号的家庭访问权限。';devices=[];options($('devices'),[],()=>'', '先选择家庭');$('save').disabled=true;$('cameraName').disabled=true;if(homes.length)await loadDevices();}catch(error){$('selectionState').textContent='';showError(error);}}
+  async function loadDevices(){const home=chosenHome();if(!home)return;devicesBinding=null;renderAdditionalControls();const binding={homeId:String(home.id),homeOwner:String(home.ownerId),region:$('region').value};resetPtz(true);clearMatterPairing();clearError();$('selectionState').textContent='正在读取此家庭的摄像头…';$('save').disabled=true;try{const response=await request('/devices',{homeId:String(home.id),homeOwner:String(home.ownerId)});if(String(chosenHome()?.id)!==binding.homeId||String(chosenHome()?.ownerId)!==binding.homeOwner||$('region').value!==binding.region)return;devicesBinding=binding;devices=Array.isArray(response)?response:(response.devices||[]);options($('devices'),devices,device=>(device.name||device.model||'摄像头')+(device.online===false?' · 离线':''),'此家庭没有摄像头');$('selectionState').textContent='';deviceChanged();void readDeviceInfo();}catch(error){devices=[];options($('devices'),[],()=>'', '读取设备失败');$('selectionState').textContent='';showError(error);}}
+  function deviceChanged(){resetPtz(true);clearMatterPairing();const device=chosenDevice();$('cameraName').disabled=!device;$('save').disabled=!device;$('cameraName').value=device?(device.name||'米家摄像头'):'';renderAdditionalControls();}
   async function pollAuth(){try{const value=await request('/auth/status',{loginId});if(value.state==='waiting'||value.state==='starting'){$('authState').textContent=`等待你在小米页面确认，剩余 ${value.remainingSeconds||0} 秒。`;pollTimer=setTimeout(pollAuth,1200);return;}setLoginBusy(false);hideLoginLink();if(value.success||value.state==='complete'){$('authState').textContent='登录成功。正在读取家庭列表…';await status();await loadHomes();}else $('authState').textContent=messages[value.reason]||'本次登录未完成，可重新生成链接。';}catch(error){setLoginBusy(false);hideLoginLink();showError(error);}}
   $('login').onclick=async()=>{resetNight();clearError();hideLoginLink();clearTimeout(pollTimer);setLoginBusy(true);$('authState').textContent='正在生成官方登录链接…';try{const value=await request('/auth/start',{region:$('region').value});const url=new URL(value.loginUrl);if(url.protocol!=='https:'||!(url.hostname==='mi.com'||url.hostname.endsWith('.mi.com')||url.hostname==='xiaomi.com'||url.hostname.endsWith('.xiaomi.com')))throw Error('unsafe_url');loginId=value.loginId;$('officialLogin').href=url.href;$('loginLink').classList.remove('hide');$('authState').textContent='请打开链接完成授权。';pollTimer=setTimeout(pollAuth,1000);}catch(error){setLoginBusy(false);showError(error);$('authState').textContent='';}};
   $('cancel').onclick=async()=>{clearTimeout(pollTimer);try{await request('/auth/cancel',{loginId});}catch(error){showError(error);}hideLoginLink();setLoginBusy(false);$('authState').textContent='已取消。已有登录数据保留。';};
@@ -420,9 +508,8 @@
   $('enableAudio').onchange=()=>{$('enableTalkback').disabled=!$('enableAudio').checked;};
   let featureSaving=false;
   $('saveFeatures').onclick=async()=>{if(featureSaving)return;featureSaving=true;$('saveFeatures').disabled=$('savePtzFeatures').disabled=true;$('featureState').textContent=$('ptzFeatureState').textContent='正在保存…';try{
-    const next={...(configs[0]||{platform:'MijiaRemoteCamera',name:'米家远程摄像头',region:$('region').value})};
-    for(const key of ['enableAudio','enableTalkback','enableNightVision','enablePtzSwitches'])next[key]=$(key).checked;
-    const updated=[next,...configs.slice(1)];await homebridge.updatePluginConfig(updated);await homebridge.savePluginConfig();configs=updated;
+    const changes={};for(const key of ['enableAudio','enableTalkback','enableNightVision','enablePtzSwitches'])changes[key]=$(key).checked;
+    await saveConfiguration(primary=>({...primary,...changes}));
     $('featureState').textContent=$('ptzFeatureState').textContent='配置已保存，请重启摄像头子桥以应用。';
   }catch(error){$('featureState').textContent=$('ptzFeatureState').textContent='配置未能保存，请重试。';showError(error);}finally{featureSaving=false;$('saveFeatures').disabled=$('savePtzFeatures').disabled=false;}};
   $('savePtzFeatures').onclick=$('saveFeatures').onclick;
@@ -430,8 +517,11 @@
   $('saveMatter').onclick=async()=>{clearMatterPairing();try{
     const port=Number($('matterPort').value), networkInterface=$('matterInterface').value.trim();
     if(!Number.isInteger(port)||port<1024||port>65535||!/^[A-Za-z0-9_.:-]{1,40}$/.test(networkInterface)){ $('matterConfigState').textContent='请填写 1024–65535 的整数端口和有效的网卡名称。';return; }
-    const next={...(configs[0]||{platform:'MijiaRemoteCamera',name:'米家远程摄像头',region:$('region').value}),enableMatter:$('enableMatter').checked,matterPort:port,matterInterface:networkInterface};
-    const updated=[next,...configs.slice(1)];await homebridge.updatePluginConfig(updated);await homebridge.savePluginConfig();configs=updated;matterDirty=false;matterRestartPending=true;
+    const enabled=$('enableMatter').checked;
+    const saved=await saveConfiguration(primary=>{
+      if(Array.isArray(primary.additionalCameras)&&primary.additionalCameras.some(camera=>camera?.matterPort===port)){$('matterConfigState').textContent='此端口已由额外摄像头使用，请选择不同端口。';return null;}
+      return {...primary,enableMatter:enabled,matterPort:port,matterInterface:networkInterface};
+    });if(!saved)return;matterDirty=false;matterRestartPending=true;
     $('matterConfigState').textContent='配置已保存，请重启摄像头子桥并重新打开本页。';renderMatter();
   }catch{ $('matterConfigState').textContent='Matter 配置未能保存，请重试。';renderMatter();}};
   async function matterAction(action){
@@ -475,7 +565,7 @@
   }
   for(const direction of ptzDirections)$('ptz'+direction[0].toUpperCase()+direction.slice(1)).onclick=()=>movePtz(direction);
   $('ptzRead').onclick=readPtzCapabilities;
-  async function init(){try{homebridge.hideSchemaForm();void readDeviceInfo();try{const components=await request('/components');if(components.ready===false){$('components').classList.remove('hide');await pollComponentImport();}}catch{}configs=await homebridge.getPluginConfig();if(!Array.isArray(configs))configs=[];for(const key of ['enableAudio','enableTalkback','enableNightVision'])$(key).checked=configs[0]?.[key]!==false;$('enablePtzSwitches').checked=configs[0]?.enablePtzSwitches===true;$('enableTalkback').disabled=!$('enableAudio').checked;$('enableMatter').checked=configs[0]?.enableMatter===true;$('matterPort').value=String(Number.isInteger(configs[0]?.matterPort)?configs[0].matterPort:5540);$('matterInterface').value=typeof configs[0]?.matterInterface==='string'?configs[0].matterInterface:'eth0';const region=configs[0]?.region;if(regions.includes(region))$('region').value=region;if(!configs.length)$('bootstrap').classList.remove('hide');await status();try{const pending=await request('/auth/status');if(pending.state==='waiting'){loginId=pending.loginId;setLoginBusy(true);$('authState').textContent='先前的授权仍在等待确认。也可取消后生成新链接。';pollTimer=setTimeout(pollAuth,1000);}}catch{}statusTimer=setInterval(status,5000);clockTimer=setInterval(()=>{if(connected)renderRuntime();},1000);}catch(error){showError(error);}}
+  async function init(){try{homebridge.hideSchemaForm();void readDeviceInfo();try{const components=await request('/components');if(components.ready===false){$('components').classList.remove('hide');await pollComponentImport();}}catch{}configs=await homebridge.getPluginConfig();if(!Array.isArray(configs))configs=[];for(const key of ['enableAudio','enableTalkback','enableNightVision'])$(key).checked=configs[0]?.[key]!==false;$('enablePtzSwitches').checked=configs[0]?.enablePtzSwitches===true;$('enableTalkback').disabled=!$('enableAudio').checked;$('enableMatter').checked=configs[0]?.enableMatter===true;$('matterPort').value=String(Number.isInteger(configs[0]?.matterPort)?configs[0].matterPort:5540);$('matterInterface').value=typeof configs[0]?.matterInterface==='string'?configs[0].matterInterface:'eth0';const region=configs[0]?.region;if(regions.includes(region))$('region').value=region;if(!configs.length)$('bootstrap').classList.remove('hide');renderAdditionalCameras();await status();try{const pending=await request('/auth/status');if(pending.state==='waiting'){loginId=pending.loginId;setLoginBusy(true);$('authState').textContent='先前的授权仍在等待确认。也可取消后生成新链接。';pollTimer=setTimeout(pollAuth,1000);}}catch{}statusTimer=setInterval(status,5000);clockTimer=setInterval(()=>{if(connected)renderRuntime();},1000);}catch(error){showError(error);}}
   window.addEventListener('beforeunload',()=>{resetPtz();metadataGeneration++;clearMatterPairing();clearInterval(statusTimer);clearInterval(clockTimer);clearTimeout(pollTimer);clearTimeout(componentTimer);});
   init();
 })();

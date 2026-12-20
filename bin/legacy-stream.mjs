@@ -19,6 +19,8 @@ export function validateLegacyOptions(value) {
     || !['cn', 'ru', 'de', 'sg', 'us', 'i2'].includes(value.region)
     || !['storagePath', 'javaPath', 'jarPath', 'bridgePath', 'ffmpegPath'].every(key =>
       typeof value[key] === 'string' && path.isAbsolute(value[key]) && !/[\x00-\x1f\x7f]/.test(value[key]))
+    || (value.accountStoragePath !== undefined && (typeof value.accountStoragePath !== 'string'
+      || !path.isAbsolute(value.accountStoragePath) || /[\x00-\x1f\x7f]/.test(value.accountStoragePath)))
     || !['homeId', 'homeOwner', 'deviceId'].every(key => typeof value[key] === 'string' && /^[0-9]{1,30}$/.test(value[key]))
     || !Number.isInteger(value.port) || value.port < 1024 || value.port > 65535
     || !Number.isInteger(value.quality) || value.quality < 0 || value.quality > 3) throw fail('invalid_request');
@@ -26,7 +28,7 @@ export function validateLegacyOptions(value) {
 }
 
 export async function provisionLegacy(options, { signal, spawnProcess = spawn, timeoutMs = 30000 } = {}) {
-  const args = ['-Xmx256m', `-Duser.home=${options.storagePath}`, '-cp', `${options.jarPath}${path.delimiter}${options.bridgePath}`,
+  const args = ['-Xmx256m', `-Duser.home=${options.accountStoragePath ?? options.storagePath}`, '-cp', `${options.jarPath}${path.delimiter}${options.bridgePath}`,
     'mijia.bridge.LegacyProvision', options.region, options.homeId, options.homeOwner, options.deviceId];
   const env = { ...process.env };
   delete env.JAVA_TOOL_OPTIONS; delete env._JAVA_OPTIONS; delete env.JDK_JAVA_OPTIONS;
@@ -89,7 +91,7 @@ export async function runLegacyStream(input) {
     const sourceUrl = await provisionLegacy(options, { signal: controller.signal });
     await guard(); emit({ success: true, event: 'progress', stage: 'provisioning' });
     let go2rtcPath;
-    try { go2rtcPath = await ensureLegacyBackend({ storagePath: options.storagePath, signal: controller.signal }); }
+    try { go2rtcPath = await ensureLegacyBackend({ storagePath: options.accountStoragePath ?? options.storagePath, signal: controller.signal }); }
     catch { throw fail(controller.signal.aborted ? 'stopped' : 'legacy_backend_unavailable'); }
     await guard(); emit({ success: true, event: 'progress', stage: 'lan_connect' });
     const url = new URL(sourceUrl);

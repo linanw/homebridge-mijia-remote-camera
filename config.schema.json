@@ -109,6 +109,25 @@
         "maxLength": 40,
         "pattern": "^[A-Za-z0-9_.:-]+$"
       },
+      "additionalCameras": {
+        "type": "array",
+        "title": "同时运行的额外摄像头",
+        "description": "在插件设置页选择家庭与摄像头，点击“同时运行这台摄像头”添加。每台摄像头使用独立端口；保存后重启摄像头子桥，保留原有配对。",
+        "maxItems": 7,
+        "items": {
+          "type": "object",
+          "required": ["deviceId", "homeId", "homeOwner", "name", "model", "region", "matterPort"],
+          "properties": {
+            "deviceId": { "type": "string", "title": "米家设备 ID", "pattern": "^[0-9]{1,30}$" },
+            "homeId": { "type": "string", "title": "米家家庭 ID", "pattern": "^[0-9]{1,30}$" },
+            "homeOwner": { "type": "string", "title": "米家家庭所有者 ID", "pattern": "^[0-9]{1,30}$" },
+            "name": { "type": "string", "title": "摄像头名称", "minLength": 1, "maxLength": 64 },
+            "model": { "type": "string", "title": "摄像头型号", "pattern": "^[A-Za-z0-9_.-]{1,128}$" },
+            "region": { "type": "string", "title": "米家地区", "enum": ["cn", "sg", "de", "us", "ru", "i2"] },
+            "matterPort": { "type": "integer", "title": "独立 Matter TCP／UDP 端口", "minimum": 1024, "maximum": 65535 }
+          }
+        }
+      },
       "matterMaxStreams": {
         "type": "integer",
         "title": "Matter 同时播放窗口数",

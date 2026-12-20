@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — 2026-12-20
+
+- Run additional configured cameras independently, so a failing C500 relay does not stop a local Xiaobai camera. Add cameras through the existing settings page without replacing the primary selection.
+- Keep each camera's HomeKit UUID, Matter serial, endpoint and original Matter storage. Separate transport locks and ports, and read the single canonical Xiaomi account without copying login credentials.
+- Pause every camera during account authorization; isolate failed companion startup and release all owned children on shutdown. Show actual video receipt and Matter availability separately for each camera.
+- Restore the Matter service when returning to the published camera after changing selection. Regression coverage includes real concurrent Matter listeners, persistent identity, account paths and settings edits.
+- This update does not claim to repair the C500 Pro remote relay's missing connection offers. A Matter-online camera can still have an unavailable source.
+
 ## 0.5.3 — 2026-12-03
 
 - Update the private runtime importer to node-tar 8.1.0. The previous dependency failed the project's production dependency audit.

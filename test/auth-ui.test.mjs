@@ -36,12 +36,13 @@ async function ui({ restartRequired = false, runtime = { state: 'idle', ready: f
   const intervals = [];
   const methods = [];
   const savedConfigs = [];
+  let storedConfigs = configs;
   let saveCalls = 0;
   let now = Date.UTC(2026, 9, 23, 12, 0, 0);
   class ClockDate extends Date { static now() { return now; } }
   const homebridge = {
-    hideSchemaForm() {}, getPluginConfig: async () => configs,
-    updatePluginConfig: async value => savedConfigs.push(JSON.parse(JSON.stringify(value))),
+    hideSchemaForm() {}, getPluginConfig: async () => storedConfigs,
+    updatePluginConfig: async value => { storedConfigs = JSON.parse(JSON.stringify(value)); savedConfigs.push(storedConfigs); },
     savePluginConfig: async () => { ++saveCalls; },
     request: async (method, payload) => {
       methods.push({ method, payload });
@@ -447,4 +448,120 @@ test('the settings panel renders complete camera IDs as text without requesting 
   assert.equal(screen.methods.filter(call => call.method === '/device-identifiers').length,2);
   assert.equal(screen.methods.some(call => ['/devices','/homes','/auth/start'].includes(call.method)),false);
   assert.equal(screen.saveCalls(),0);
+});
+
+test('adding a simultaneous camera preserves the primary, pairing config and other entries without selecting it', async () => {
+  const existing = { deviceId: '800', homeId: '202', homeOwner: '11', name: 'Existing', model: 'chuangmi.camera.xiaobai', region: 'cn', matterPort: 5541 };
+  const configs = [{ platform: 'MijiaRemoteCamera', region: 'cn', matterPort: 5540, enableMatter: true,
+    _bridge: { username: '0E:11:22:33:44:55', port: 52012 }, runtimeDirectory: '/private/components', additionalCameras: [existing] },
+  { platform: 'OtherPlugin', name: 'Unchanged' }];
+  const original = JSON.parse(JSON.stringify(configs));
+  const screen = await ui({ configs });
+  assert.equal(screen.get('addCamera').disabled, true);
+  await screen.get('load').onclick();
+  assert.equal(screen.get('addCamera').disabled, false);
+  await screen.get('addCamera').onclick();
+  assert.equal(screen.saveCalls(), 1);
+  assert.equal(screen.methods.some(call => ['/select', '/resume', '/pause', '/auth/start'].includes(call.method)), false);
+  assert.deepEqual(screen.savedConfigs[0], [{ ...original[0], additionalCameras: [existing,
+    { deviceId: '801', homeId: '202', homeOwner: '11', name: '摄像头', model: 'chuangmi.camera.061a01', region: 'cn', matterPort: 5542 }] }, original[1]]);
+  assert.deepEqual(configs, original);
+  assert.match(screen.get('additionalState').textContent, /重启摄像头子桥/);
+  await screen.get('addCamera').onclick();
+  assert.equal(screen.saveCalls(), 1);
+  assert.match(screen.get('additionalState').textContent, /已在同时运行列表/);
+});
+
+test('removing a simultaneous camera only changes its config and retains the primary and pairings', async () => {
+  const existing = { deviceId: '801', homeId: '202', homeOwner: '11', name: '<Camera>', model: 'chuangmi.camera.xiaobai', region: 'cn', matterPort: 5541 };
+  const configs = [{ platform: 'MijiaRemoteCamera', matterPort: 5540, _bridge: { username: 'UNCHANGED' }, additionalCameras: [existing] }];
+  const screen = await ui({ configs });
+  const row = screen.get('additionalCameraList').children[0];
+  assert.equal(row.children[0].textContent.includes('<Camera>'), true);
+  await row.children[1].onclick();
+  assert.deepEqual(screen.savedConfigs[0], [{ ...configs[0], additionalCameras: [] }]);
+  assert.equal(screen.methods.some(call => ['/select', '/pause', '/resume'].includes(call.method)), false);
+  assert.match(screen.get('additionalState').textContent, /配对记录会保留/);
+});
+
+test('simultaneous camera addition rejects primary duplicates, invalid discovery and the seven-camera limit', async () => {
+  const primary = await ui({ runtime: { state: 'ready', ready: true, cameras: [{ primary: true, deviceId: '801', name: 'Primary' }] } });
+  await primary.get('load').onclick();
+  await primary.get('addCamera').onclick();
+  assert.equal(primary.saveCalls(), 0);
+  assert.match(primary.get('additionalState').textContent, /主摄像头/);
+  const invalid = await ui({ deviceList: async () => [{ deviceId: 'bad id', name: 'Invalid', model: 'chuangmi.camera.xiaobai' }] });
+  await invalid.get('load').onclick();
+  await invalid.get('addCamera').onclick();
+  assert.equal(invalid.saveCalls(), 0);
+  const full = await ui({ configs: [{ platform: 'MijiaRemoteCamera', additionalCameras: Array.from({ length: 7 }, (_, i) => ({ deviceId: String(900 + i), matterPort: 5541 + i, name: 'Existing' })) }] });
+  await full.get('load').onclick();
+  await full.get('addCamera').onclick();
+  assert.equal(full.saveCalls(), 0);
+  assert.match(full.get('additionalState').textContent, /最多.*7/);
+});
+
+test('camera summaries require real received video and never render raw source or account details', async () => {
+  const runtime = { state: 'blocked', reason: 'connection_failed', cameras: [
+    { name: '<Xiaobai>', model: 'chuangmi.camera.xiaobai', ready: true, videoReceived: true, primary: false, sourceUrl: 'PRIVATE_SOURCE', serviceToken: 'PRIVATE_TOKEN' },
+    { name: 'C500 Pro', model: 'chuangmi.camera.061a01', ready: false, videoReceived: false, primary: true, state: 'starting', stage: 'relay_connect', matter: { enabled: true, running: true } },
+    { name: 'No frame', ready: true, videoReceived: false },
+  ] };
+  const screen = await ui({ runtime });
+  const rows = screen.get('cameraConnections').children.map(row => row.textContent);
+  assert.match(rows[0], /<Xiaobai>.*已收到视频/);
+  assert.match(rows[1], /C500 Pro.*正在连接远程中继.*Matter 就绪/);
+  assert.doesNotMatch(rows[1], /已收到视频/);
+  assert.match(rows[2], /等待视频首帧/);
+  assert.doesNotMatch(JSON.stringify(rows), /PRIVATE_SOURCE|PRIVATE_TOKEN|sourceUrl|serviceToken/);
+  assert.doesNotMatch(screen.get('diagnosticsReport').textContent, /PRIVATE_SOURCE|PRIVATE_TOKEN|<Xiaobai>/);
+});
+
+test('simultaneous camera and feature saves merge without overwriting either change', async () => {
+  const screen = await ui({ configs: [{ platform: 'MijiaRemoteCamera', matterPort: 5540,
+    enableAudio: true, _bridge: { username: 'UNCHANGED' } }] });
+  await screen.get('load').onclick();
+  const adding = screen.get('addCamera').onclick();
+  screen.get('enableAudio').checked = false;
+  const features = screen.get('saveFeatures').onclick();
+  await Promise.all([adding, features]);
+  assert.equal(screen.savedConfigs.length, 2);
+  const config = screen.savedConfigs[1][0];
+  assert.equal(config.additionalCameras[0].deviceId, '801');
+  assert.equal(config.enableAudio, false);
+  assert.equal(config._bridge.username, 'UNCHANGED');
+});
+
+test('late discovery from another home cannot change the device saved as an additional camera', async () => {
+  let finishOld;
+  const screen = await ui({
+    homeList: async () => [{ id: '202', ownerId: '11', name: 'First' }, { id: '203', ownerId: '11', name: 'Second' }],
+    deviceList: ({ homeId }) => homeId === '202' ? new Promise(resolve => { finishOld = resolve; })
+      : Promise.resolve([{ deviceId: '802', model: 'chuangmi.camera.xiaobai', name: 'Second camera' }]),
+  });
+  const first = screen.get('load').onclick();
+  await new Promise(setImmediate);
+  screen.get('homes').value = '1';
+  await screen.get('homes').onchange();
+  finishOld([{ deviceId: '801', model: 'chuangmi.camera.xiaobai', name: 'First camera' }]);
+  await first;
+  await screen.get('addCamera').onclick();
+  assert.equal(screen.savedConfigs[0][0].additionalCameras[0].homeId, '203');
+  assert.equal(screen.savedConfigs[0][0].additionalCameras[0].deviceId, '802');
+});
+
+test('additional camera saving is suspended during account authorization and region changes', async () => {
+  const screen = await ui();
+  await screen.get('load').onclick();
+  await screen.get('login').onclick();
+  assert.equal(screen.get('addCamera').disabled, true);
+  await screen.get('addCamera').onclick();
+  assert.equal(screen.saveCalls(), 0);
+  const changed = await ui();
+  await changed.get('load').onclick();
+  changed.get('region').value = 'sg';
+  changed.get('region').onchange();
+  assert.equal(changed.get('addCamera').disabled, true);
+  await changed.get('addCamera').onclick();
+  assert.equal(changed.saveCalls(), 0);
 });

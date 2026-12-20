@@ -78,6 +78,18 @@ test('status exposes live HomeKit media counters when the platform attaches its 
   } finally { await value.close(); }
 });
 
+test('status includes companion camera summaries supplied by the platform', async () => {
+  const value = await fixture();
+  try {
+    const cameras = [{ name: 'Camera A', model: 'chuangmi.camera.xiaobai', ready: true },
+      { name: 'Camera B', model: 'chuangmi.camera.061a01', ready: false }];
+    value.runtime.cameraStatuses = () => cameras;
+    assert.deepEqual((await value.client.request('status')).cameras, cameras);
+    value.runtime.cameraStatuses = () => undefined;
+    assert.equal(Object.hasOwn(await value.client.request('status'), 'cameras'), false);
+  } finally { await value.close(); }
+});
+
 test('PTZ RPC uses only direction API and is suspended throughout account authorization', async () => {
   const value = await fixture();
   const calls = [];
