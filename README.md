@@ -174,6 +174,23 @@ Matter 信令及 WebRTC 播放目前面向同一局域网，无外部 STUN／TUR
 
 插件按单个账号、单个摄像头设计，按所选家庭及实际所有者查询完整设备分页。迁移前请备份 Homebridge 存储目录。
 
+
+### 单摄像头维护暂停（统一模式）
+
+需要在独立环境诊断某台摄像头时，管理员可以通过 Homebridge 数据目录内的 `mijia-remote-camera/unified/control.sock` 暂停该摄像头的媒体运行。该本地 Unix socket 只允许 Homebridge 进程所属用户访问。使用同一账户配置、区域及设备 ID 精确选择一台已启动的摄像头。
+
+```json
+{"method":"camera.pause","payload":{"accountId":"legacy","region":"cn","deviceId":"123456"}}
+```
+
+每次请求以换行结束。成功响应中的 `manualPaused` 和 `manualPauseReady` 都为 `true` 才表示已完成暂停及进程清理；`status` 请求可继续查看状态。暂停会停止该摄像头的后台视频连接、重试和设备查询，但保留原有 HomeKit、Matter 配对及控制器发布，其他摄像头和灯、风扇仍独立工作。暂停期间该摄像头无法提供新视频或控制响应。普通重连和账户重新授权不会解除暂停。
+
+暂停标记保存在统一管理的私有目录中，重启后仍有效。结束维护后，以同一组字段显式请求 `camera.resume`；只有原有账户仍已认证、且之前的暂停已完成时才恢复该摄像头。不要删除或复制标记文件来代替此控制接口。
+
+```json
+{"method":"camera.resume","payload":{"accountId":"legacy","region":"cn","deviceId":"123456"}}
+```
+
 ## 验证范围
 
 实际设备验证使用一台小米智能摄像机 3 Pro 云台版，摄像头与 NAS 位于不同网络。Synology DS1618+ 上的 Homebridge Docker 使用 host 网络，Homebridge 2.0.2 / HAP 2.1.6；远程源为 HEVC，由 NAS 解码并转换为 HomeKit 视频。用户已确认 iOS 26.6.2 的 Apple“家庭”预览和直播正常。0.1.2 在同一台摄像头上确认收到真实 Opus 48 kHz 双声道音频并成功独立解码；HomeKit 音频发送和手机回传的对讲音频也已在实机日志中确认，摄像头扬声器的可听效果仍需现场确认。夜视已在实机通过读取、关闭、回读确认、恢复原模式的往返验证，操作约需 0.6–2.2 秒。

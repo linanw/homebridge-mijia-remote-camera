@@ -653,3 +653,85 @@ test('timed-out helpers finish termination before the next credential-sharing qu
   assert.deepEqual(await second, []);
   assert.equal(calls.length, 2);
 });
+
+
+test('manual camera pause clears a retry and blocks media/metadata/control until explicitly released', async t => {
+  const { manager, calls, terminated } = await fixture(t, (child, args, attempt) => {
+    if (attempt === 1) child.exit(3);
+    else if (action(args) === 'stream') ready(child, args);
+    else child.exit(7);
+  }, { retryDelays: [250, 500], metadataIntervalMs: 20 });
+  await manager.select(selected);
+  await assert.rejects(manager.start(), { reason: 'connection_failed' });
+  await eventually(() => manager.state === 'retrying');
+  assert.ok(manager.retryTimer);
+  const paused = await manager.setManualPaused(true);
+  assert.equal(paused.manualPaused, true);
+  assert.equal(paused.manualPauseReady, true);
+  assert.equal(paused.reason, 'maintenance_paused');
+  assert.equal(manager.retryTimer, null);
+  assert.equal(manager.bootTimer, null);
+  assert.equal(manager.child, null);
+  manager.startMetadataSync();
+  assert.equal(manager.metadataSync.suspended, true);
+  for (const operation of [() => manager.start(), () => manager.ensureReady(), () => manager.refreshMetadata(), () => manager.getNightVision()]) {
+    await assert.rejects(operation(), { reason: 'maintenance_paused' });
+  }
+  // Account operations continue to behave as before, without releasing the
+  // independent maintenance barrier.
+  await manager.pause();
+  await manager.credentialsChanged();
+  await manager.resume();
+  await manager.select({ ...selected, name: 'Still paused' });
+  assert.equal(manager.status().manualPaused, true);
+  assert.equal(manager.status().reason, 'maintenance_paused');
+  await delay(300);
+  assert.equal(calls.length, 1);
+  assert.equal(manager.metadataSync.suspended, true);
+  await manager.setManualPaused(false);
+  await eventually(() => manager.ready);
+  assert.equal(manager.manualPaused, false);
+  assert.equal(manager.paused, false);
+  assert.equal(calls.filter(call => action(call.args) === 'stream').length, 2);
+  // Pausing an already-running camera drains its actual media child as well.
+  await manager.setManualPaused(true);
+  assert.equal(manager.child, null);
+  assert.ok(terminated.includes(calls.find(call => action(call.args) === 'stream' && call !== calls[0]).child));
+});
+
+test('persisted manual startup flag prevents initial metadata and media; ordinary account resume cannot override it', async t => {
+  const { manager, calls } = await fixture(t, ready, { manualPaused: true, metadataIntervalMs: 15 });
+  await manager.select(selected);
+  manager.startMetadataSync();
+  await manager.resume();
+  assert.equal(manager.status().manualPaused, true);
+  assert.equal(manager.status().reason, 'maintenance_paused');
+  await delay(70);
+  assert.equal(calls.length, 0);
+  // A manual resume must not clear an account authorization pause.
+  await manager.pause();
+  await manager.setManualPaused(false);
+  assert.equal(manager.status().manualPaused, false);
+  assert.equal(manager.status().paused, true);
+  assert.equal(manager.status().reason, 'auth_in_progress');
+  await assert.rejects(manager.start(), { reason: 'auth_in_progress' });
+  assert.equal(calls.length, 0);
+});
+
+
+test('a manual pause with an undrained media process keeps its barrier and refuses to report readiness', async t => {
+  let terminations = 0;
+  const { manager } = await fixture(t, ready, { terminateProcess: async child => {
+    if (child && ++terminations === 2) child.exit(0);
+  } });
+  await manager.select(selected);
+  await manager.start();
+  await assert.rejects(manager.setManualPaused(true), { reason: 'runtime_in_use' });
+  assert.equal(manager.status().manualPaused, true);
+  assert.equal(manager.status().manualPauseReady, false);
+  await assert.rejects(manager.setManualPaused(false), { reason: 'runtime_in_use' });
+  await assert.rejects(manager.start(), { reason: 'maintenance_paused' });
+  const paused = await manager.setManualPaused(true);
+  assert.equal(terminations, 2);
+  assert.equal(paused.manualPauseReady, true);
+});

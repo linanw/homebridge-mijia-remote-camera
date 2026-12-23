@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-beta.4
+
+- Add an owner-local, per-camera maintenance pause and explicit resume for the unified platform. The pause persists by physical camera identity, clears the selected runtime's retries, and protects it from automatic reconnects and account refreshes without restarting other device adapters or removing its published HAP/Matter identities.
+- Report maintenance readiness only after the selected runtime has drained its tracked media and helper processes. A failed drain leaves the maintenance barrier active. The existing account reauthorization barrier remains independent.
+- Keep the original camera storage, pairing data, native runtime manifests and package dependencies. Back up Homebridge persistent data before upgrading or rolling back. Real CS2 ARM64 relay verification is pending; see [candidate verification](docs/releases/0.7.0-beta.4.md).
+
 ## 0.7.0-beta.3
 
 - Add a pinned Linux ARM64 glibc runtime manifest and select the matching official go2rtc binary for legacy cameras. Preserve the existing x64 runtime manifest and go2rtc cache.
