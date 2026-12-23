@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { Header } from 'tar';
 import { spawnSync } from 'node:child_process';
-import { importRuntimeAssets, resolveRuntimeAssets, resolveRuntimeImportSource, verifyRuntimeAssets } from '../lib/runtime-assets.mjs';
+import { importRuntimeAssets, resolveRuntimeAssets, resolveRuntimeImportSource, verifyRuntimeAssets, runtimeManifestHash } from '../lib/runtime-assets.mjs';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 async function fixture() {
@@ -40,6 +40,23 @@ function validEntries(value) {
   return [{ path: 'package/assets/manifest.json', content: value.manifest },
     ...Object.entries(value.files).map(([name, content]) => ({ path: `package/assets/${name}`, content }))];
 }
+
+
+test('runtime manifests are selected by supported Linux CPU and libc', async () => {
+  const x64 = digest(await fs.readFile(new URL('../runtime-manifest.json', import.meta.url)));
+  const arm64 = digest(await fs.readFile(new URL('../runtime-manifest-arm64.json', import.meta.url)));
+  assert.notEqual(x64, arm64);
+  assert.equal(runtimeManifestHash({ platform: 'linux', arch: 'x64', glibc: '2.35' }), x64);
+  assert.equal(runtimeManifestHash({ platform: 'linux', arch: 'x64', glibc: null }), x64);
+  assert.equal(runtimeManifestHash({ platform: 'linux', arch: 'arm64', glibc: '2.35' }), arm64);
+  for (const environment of [
+    { platform: 'linux', arch: 'arm64', glibc: null },
+    { platform: 'linux', arch: 'arm', glibc: '2.35' },
+    { platform: 'darwin', arch: 'arm64', glibc: '2.35' },
+  ]) {
+    assert.throws(() => runtimeManifestHash(environment), { reason: 'unsupported_platform' });
+  }
+});
 
 test('trusted Homebridge storage aliases resolve ordinary sources while descendant links and escapes stay rejected', async t => {
   const value = await fixture();

@@ -2,6 +2,8 @@
 
 Reviewed against the [current official criteria](https://github.com/homebridge/plugins/wiki/Verified-Plugins) on 2026-10-24. Release **0.4.1** is public on [npm](https://www.npmjs.com/package/@linanw/homebridge-mijia-remote-camera), with matching [GitHub source and release](https://github.com/linanw/homebridge-mijia-remote-camera/releases/tag/v0.4.1). [Verification request #1296](https://github.com/homebridge/plugins/issues/1296) has been submitted and is open with `pending` / `request-verification` labels. **The Homebridge team has not granted verification.** The project's own checks and CI do not constitute approval, and no Verified badge is displayed.
 
+The compatibility matrix below concerns review release 0.4.1. See the separate [0.7.0-beta.3 ARM64 candidate evidence](releases/0.7.0-beta.3.md) for ongoing platform validation.
+
 ## Compatibility and distribution
 
 | Area | Declared scope |

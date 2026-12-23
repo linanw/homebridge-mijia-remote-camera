@@ -10,6 +10,7 @@ import { PassThrough } from 'node:stream';
 import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { MijiaCameraDelegate } from '../lib/camera.mjs';
+import { hasSupportedNativeRuntime } from './helpers/native-runtime.mjs';
 
 const require = createRequire(import.meta.url);
 const hostRequire = createRequire(require.resolve('homebridge'));
@@ -17,8 +18,8 @@ let hap;
 try { hap = hostRequire('@homebridge/hap-nodejs'); } catch { hap = hostRequire('hap-nodejs'); }
 const log = { info() {}, warn() {}, error() {}, debug() {} };
 const privateFFmpeg = fileURLToPath(new URL('../assets/runtime/ffmpeg', import.meta.url));
-const nativeMediaSkip = process.platform !== 'linux' || process.arch !== 'x64'
-  ? 'The native JPEG/SRTP integration requires Linux x64.'
+const nativeMediaSkip = !hasSupportedNativeRuntime()
+  ? 'The native JPEG/SRTP integration requires a supported Linux runtime.'
   : !existsSync(privateFFmpeg)
     ? 'Private assets/runtime/ffmpeg is not distributed in the public source; provide the local runtime bundle to run native JPEG/SRTP integration.'
     : !existsSync('/usr/bin/ffmpeg')

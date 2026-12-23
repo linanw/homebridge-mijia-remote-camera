@@ -4,12 +4,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasSupportedNativeRuntime } from './helpers/native-runtime.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const java = path.join(root, 'assets/runtime/java/bin/java');
 const bridge = path.join(root, 'backend/bridge.jar');
 const probe = path.join(root, 'test/fixtures/night-vision-probe.jar');
-const ready = process.platform === 'linux' && process.arch === 'x64'
+const ready = hasSupportedNativeRuntime()
   && [java, bridge, probe].every(file => existsSync(file));
 
 test('night vision cloud protocol validates policy, exact property, acknowledgements, and safe failures', { skip: !ready }, () => {

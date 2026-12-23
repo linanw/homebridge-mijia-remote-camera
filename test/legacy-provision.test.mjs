@@ -6,12 +6,13 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { hasSupportedNativeRuntime } from './helpers/native-runtime.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const java = path.join(root, 'assets/runtime/java/bin/java');
 const jar = path.join(root, 'assets/micam.jar');
 const compiler = spawnSync('javac', ['-version'], { encoding: 'utf8' });
-const ready = process.platform === 'linux' && process.arch === 'x64' && existsSync(java) && existsSync(jar) && compiler.status === 0;
+const ready = hasSupportedNativeRuntime() && existsSync(java) && existsSync(jar) && compiler.status === 0;
 
 test('legacy provisioning validates exact camera, private LAN target and device credentials with bounded renewal', { skip: !ready }, async t => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'mijia-legacy-java-'));

@@ -7,11 +7,12 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createRuntime } from '../lib/runtime-factory.mjs';
+import { hasSupportedNativeRuntime } from './helpers/native-runtime.mjs';
 
 const assets = fileURLToPath(new URL('../assets/', import.meta.url));
 const javaVariant = process.report?.getReport()?.header?.glibcVersionRuntime ? 'java' : 'java-musl';
-const runtimeSkip = process.platform !== 'linux' || process.arch !== 'x64'
-  ? 'The actual runtime integration requires Linux x64.'
+const runtimeSkip = !hasSupportedNativeRuntime()
+  ? 'The actual runtime integration requires a supported Linux runtime.'
   : !existsSync(join(assets, 'micam.jar'))
     ? 'Private assets/micam.jar is not distributed in the public source; provide the local runtime bundle to run this integration.'
     : !existsSync(join(assets, 'runtime', javaVariant, 'bin/java'))

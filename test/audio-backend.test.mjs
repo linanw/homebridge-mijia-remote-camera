@@ -4,13 +4,14 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasSupportedNativeRuntime } from './helpers/native-runtime.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const java = path.join(root, 'assets/runtime/java/bin/java');
 const ffmpeg = path.join(root, 'assets/runtime/ffmpeg');
 const bridge = path.join(root, 'backend/bridge.jar');
 const probe = path.join(root, 'test/fixtures/audio-backend-probe.jar');
-const ready = process.platform === 'linux' && process.arch === 'x64'
+const ready = hasSupportedNativeRuntime()
   && [java, ffmpeg, bridge, probe].every(file => existsSync(file));
 const env = { ...process.env };
 delete env.JAVA_TOOL_OPTIONS; delete env._JAVA_OPTIONS; delete env.JDK_JAVA_OPTIONS;

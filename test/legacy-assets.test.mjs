@@ -4,7 +4,7 @@ import * as fs from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
-import { ensureLegacyBackend, LEGACY_BACKEND } from '../lib/legacy-assets.mjs';
+import { ensureLegacyBackend, LEGACY_BACKEND, LEGACY_ARM64_BACKEND } from '../lib/legacy-assets.mjs';
 import { acquireRuntimeLock } from '../lib/process-lock.mjs';
 
 const binary = Buffer.from('#!/bin/sh\nexit 0\n');
@@ -14,11 +14,12 @@ async function fixture(t, overrides = {}) {
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const storagePath = join(root, 'storage');
   const directory = join(storagePath, 'legacy', 'backend-1.9.15');
-  const target = join(directory, 'go2rtc_linux_amd64');
+  const backend = overrides.arch === 'arm64' ? LEGACY_ARM64_BACKEND : LEGACY_BACKEND;
+  const target = join(directory, backend.filename);
   let requests = 0;
-  const testHooks = { bytes: binary.length, sha256: sha256(binary), fetchImpl: async (url, options) => {
+  const testHooks = { platform: 'linux', arch: 'x64', bytes: binary.length, sha256: sha256(binary), fetchImpl: async (url, options) => {
     requests++;
-    assert.equal(url, LEGACY_BACKEND.url);
+    assert.equal(url, backend.url);
     assert.equal(options.redirect, 'manual');
     assert.ok(options.signal instanceof AbortSignal);
     return new Response(binary, { headers: { 'content-length': String(binary.length) } });
@@ -40,6 +41,19 @@ test('pinned download is cached privately, executable, and rehashed before reuse
   assert.match(license, /Copyright \(c\) 2022 Alexey Khit/);
   assert.match(license, /Permission is hereby granted/);
   assert.equal((await fs.stat(join(value.directory, 'LICENSE'))).mode & 0o777, 0o600);
+  assert.equal(await value.ensure(), value.target);
+  assert.equal(value.requests, 1);
+  await fs.writeFile(value.target, Buffer.alloc(binary.length, 0x61));
+  await assert.rejects(value.ensure(), { reason: 'legacy_backend_invalid' });
+  assert.equal(value.requests, 1);
+});
+
+
+test('ARM64 selects the official pinned architecture-specific asset and cache filename', async t => {
+  const value = await fixture(t, { arch: 'arm64' });
+  assert.equal(await value.ensure(), value.target);
+  assert.equal(value.target, join(value.directory, 'go2rtc_linux_arm64'));
+  assert.deepEqual(await fs.readdir(value.directory), ['LICENSE', LEGACY_ARM64_BACKEND.filename]);
   assert.equal(await value.ensure(), value.target);
   assert.equal(value.requests, 1);
   await fs.writeFile(value.target, Buffer.alloc(binary.length, 0x61));
@@ -116,6 +130,7 @@ test('linked descendants, backend entries and hard links cannot redirect writes 
       await fs.mkdir(outside, { mode: 0o755 });
       const external = join(outside, 'binary');
       await fs.writeFile(external, binary, { mode: 0o644 });
+      await fs.chmod(external, 0o644);
       if (kind === 'legacy') {
         await fs.mkdir(value.storagePath);
         await fs.symlink(outside, join(value.storagePath, 'legacy'), 'dir');
@@ -288,6 +303,7 @@ test('already cancelled requests do no work and cached license links are rejecte
   await value.ensure();
   const outside = join(value.root, 'outside-license');
   await fs.writeFile(outside, await fs.readFile(join(value.directory, 'LICENSE')), { mode: 0o644 });
+  await fs.chmod(outside, 0o644);
   await fs.unlink(join(value.directory, 'LICENSE'));
   await fs.symlink(outside, join(value.directory, 'LICENSE'));
   await assert.rejects(value.ensure(), { reason: 'legacy_backend_invalid' });

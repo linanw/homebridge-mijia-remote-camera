@@ -41,18 +41,20 @@
 
 后端支持 CS2/vendor 4，以及同一局域网的旧型号 `chuangmi.camera.xiaobai`（TUTK）。旧型号支持预览和视频，声音、对讲、云台和夜视控制暂未接入。已在一台小米智能摄像机 3 Pro 云台版上验证跨网络远程取流，以及真实 Apple“家庭”的配对、预览和直播。具体测试环境见下文“验证范围”；其他型号、地区和网络环境尚未逐一验证。
 
-要求 **Linux x86_64、Node.js 22.13.1+（22.x）或 24.x、Homebridge 1.11.4+（1.x）或 2.x**，以及支持自定义插件设置页的 Homebridge UI。适用 Synology DS1618+ 上以 host 网络运行的 Homebridge Docker。运行组件提供 glibc 和 musl 版本；ARM、macOS 和 Windows 不支持。
+要求 **Linux x86_64 或 Linux ARM64 (glibc)、Node.js 22.13.1+（22.x）或 24.x、Homebridge 1.11.4+（1.x）或 2.x**，以及支持自定义插件设置页的 Homebridge UI。适用 Synology DS1618+ 上以 host 网络运行的 Homebridge Docker。x86_64 运行组件提供 glibc 和 musl 版本。Linux ARM64 (glibc) 提供独立校验清单；ARM64 实机摄像头连接仍需验证。macOS、Windows 和 ARM64 musl 暂不支持。
 
 这是独立开发的插件，与小米、Apple 和 Homebridge 项目没有隶属关系。[0.4.1](https://github.com/linanw/homebridge-mijia-remote-camera/releases/tag/v0.4.1) 已公开发布；Homebridge 认证申请 [#1296](https://github.com/homebridge/plugins/issues/1296) 已提交，正在等待官方审核。当前尚未获得 Homebridge Verified 或 Matter 认证。
 
 ## 安装和首次导入
 
-公开 npm 包包含插件代码和由这些源码编译的自有 Java 适配器，**首次需要从已有的本地运行包导入组件**。原有 micam、Java 和 FFmpeg 运行组件不随 npm 分发，也不会自动从网上下载；详情见 `THIRD_PARTY_NOTICES.md`。目前支持指定版本的本地包 `homebridge-mijia-remote-camera-0.1.0.tgz`，已有该包的用户可按以下步骤迁移。没有该本地包时，npm 包本身不能提供视频功能。
+公开 npm 包包含插件代码和由这些源码编译的自有 Java 适配器，**首次需要从已有的本地运行包导入组件**。原有 micam、Java 和 FFmpeg 运行组件不随 npm 分发，也不会自动从网上下载；详情见 `THIRD_PARTY_NOTICES.md`。x86_64 支持指定版本的本地包 `homebridge-mijia-remote-camera-0.1.0.tgz`，已有该包的用户可按以下步骤迁移。没有该本地包时，npm 包本身不能提供视频功能。
 
 1. 在 Homebridge UI 的“插件”页搜索完整包名 `@linanw/homebridge-mijia-remote-camera` 并安装。迁移时先停用此前连接同一摄像头的 viewer／relay 或旧插件，避免重复占用运行目录。
-2. 将你已持有的 `homebridge-mijia-remote-camera-0.1.0.tgz` 放入 **Homebridge 持久化存储目录**，容器内通常为 `/homebridge`。也支持放在该目录内的匹配版本 `assets` 目录。插件不会提供或下载这些组件。
+2. 将你已持有的 `homebridge-mijia-remote-camera-0.1.0.tgz` 放入 **Homebridge 持久化存储目录**，容器内通常为 `/homebridge`。也支持放在该目录内的匹配版本 `assets` 目录。ARM64 必须使用 `runtime-manifest-arm64.json` 对应的本地运行组件目录，原 x86_64 包用于 x86_64。插件不会提供或下载这些组件。
 3. 打开插件设置页的“导入已有的运行包”，填写存储目录内的相对路径，例如 `homebridge-mijia-remote-camera-0.1.0.tgz`，点击“导入并校验组件”，等待结果。此过程无需终端，也无需让 Homebridge 在 TTY 中启动。绝对路径也必须位于同一配置存储目录内；Homebridge 指定的根目录可以是别名链接，但用户选择的子路径中的符号链接、越界路径与不匹配的组件会被拒绝。
 4. 点击“启用并保存配置”，按界面提示从 Homebridge 首页重新启动，再回到设置页登录。
+
+ARM64 本地运行目录的文件必须与 `runtime-manifest-arm64.json` 中的校验值一致。该清单记录了原有 micam、此版本的 Java 适配器、官方 Temurin ARM64 JDK（使用记录的模块与 jlink 参数构建）及 Homebridge ARM64 FFmpeg 的来源和哈希。将清单复制为运行目录中的 `manifest.json`。构建步骤和 ARM64 候选版本验证见 [0.7.0-beta.3](docs/releases/0.7.0-beta.3.md)。
 
 导入只读取运行文件、核验固定 SHA-256，并保留组件的 legal 目录；目标为 `<Homebridge storage>/mijia-remote-camera/runtime`。它不导入旧包的插件代码、凭据或配置。已有有效组件会保留；目录正被运行中的插件占用时返回 `runtime_in_use`。此时先停用平台并正常重启，待旧进程退出后再导入。损坏的已有目录也不会被覆盖，请先备份后处理。
 
@@ -102,7 +104,7 @@ mijia-camera-setup --from /homebridge/homebridge-mijia-remote-camera-0.1.0.tgz -
 
 ## 局域网旧型号摄像头（0.5.0）
 
-选择 `chuangmi.camera.xiaobai` 后，插件自动使用旧协议取流，无需独立容器或手工填写流地址。Homebridge 必须能访问米家上报的摄像头局域网地址；同一米家家庭不表示同一网络。首次使用时，插件会从 go2rtc 官方 GitHub release 下载固定版本 1.9.15 的 Linux x64 后端，核验固定大小和 SHA-256 后放在插件私有目录；不执行安装脚本。以后使用本地已校验的缓存。该 MIT 组件独立于需要用户导入的原有运行组件，来源和许可证见 `THIRD_PARTY_NOTICES.md`。
+选择 `chuangmi.camera.xiaobai` 后，插件自动使用旧协议取流，无需独立容器或手工填写流地址。Homebridge 必须能访问米家上报的摄像头局域网地址；同一米家家庭不表示同一网络。首次使用时，插件会从 go2rtc 官方 GitHub release 下载固定版本 1.9.15 的 适用当前 CPU 架构的 Linux 后端，核验固定大小和 SHA-256 后放在插件私有目录；不执行安装脚本。以后使用本地已校验的缓存。该 MIT 组件独立于需要用户导入的原有运行组件，来源和许可证见 `THIRD_PARTY_NOTICES.md`。
 
 连接保持运行，画面中断后按已有策略重新取设备授权并重连。预览与视频来自实际摄像头；旧型号目前提供视频，不会将其报告为已收到声音或支持对讲。质量选项映射为 1080p／720p／360p／自动，实际可用分辨率仍由摄像头决定。选择另一台物理摄像头后需重启摄像头子桥；每台摄像头保留独立身份，不复用旧设备的配对。此新增路径不改变其他网络中 CS2 摄像头的中继行为。
 

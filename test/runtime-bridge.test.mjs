@@ -6,11 +6,12 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { hasSupportedNativeRuntime } from './helpers/native-runtime.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const java = path.join(root, 'assets/runtime/java/bin/java');
 const bridge = path.join(root, 'backend/bridge.jar');
-const ready = process.platform === 'linux' && process.arch === 'x64' && existsSync(java) && existsSync(bridge);
+const ready = hasSupportedNativeRuntime() && existsSync(java) && existsSync(bridge);
 
 async function run(t, args) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'mijia-bridge-qa-'));

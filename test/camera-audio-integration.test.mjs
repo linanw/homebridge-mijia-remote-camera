@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { MijiaCameraDelegate } from '../lib/camera.mjs';
+import { hasSupportedNativeRuntime } from './helpers/native-runtime.mjs';
 
 const require = createRequire(import.meta.url);
 const hostRequire = createRequire(require.resolve('homebridge'));
@@ -17,8 +18,8 @@ let hap;
 if (process.env.MIJIA_CAMERA_HAP_MODULE) hap = hostRequire(process.env.MIJIA_CAMERA_HAP_MODULE);
 else { try { hap = hostRequire('@homebridge/hap-nodejs'); } catch { hap = hostRequire('hap-nodejs'); } }
 const binary = fileURLToPath(new URL('../assets/runtime/ffmpeg', import.meta.url));
-const audioIntegrationSkip = process.platform !== 'linux' || process.arch !== 'x64'
-  ? 'The native AAC-ELD/SRTP audio integration requires Linux x64.'
+const audioIntegrationSkip = !hasSupportedNativeRuntime()
+  ? 'The native AAC-ELD/SRTP audio integration requires a supported Linux runtime.'
   : !existsSync(binary)
     ? 'Private assets/runtime/ffmpeg with AAC-ELD codecs is not distributed in the public source; provide the local runtime bundle to run native audio integration.'
     : false;

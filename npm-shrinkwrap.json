@@ -1,14 +1,15 @@
 {
   "name": "@linanw/homebridge-mijia-remote-camera",
-  "version": "0.7.0-beta.2",
+  "version": "0.7.0-beta.3",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "@linanw/homebridge-mijia-remote-camera",
-      "version": "0.7.0-beta.2",
+      "version": "0.7.0-beta.3",
       "cpu": [
-        "x64"
+        "x64",
+        "arm64"
       ],
       "license": "MIT",
       "os": [

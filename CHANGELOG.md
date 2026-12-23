@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-beta.3
+
+- Add a pinned Linux ARM64 glibc runtime manifest and select the matching official go2rtc binary for legacy cameras. Preserve the existing x64 runtime manifest and go2rtc cache.
+- Verify private component import and repeat validation on native ARM64, including the Java bridge, CPU-only synthetic H.264/AAC-ELD processing, and authenticated local go2rtc media.
+- Real Xiaomi cameras and ARM HomeKit/Matter household connections remain pending validation. See [candidate verification](docs/releases/0.7.0-beta.3.md).
+
 ## 0.7.0-beta.2
 
 - Preserve keyboard interaction while the unified settings page polls for device status, including when switching accounts and households.

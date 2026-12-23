@@ -16,10 +16,10 @@ are separate from the package and retain their original rights and notices.
   authentication and home-selection fixes. Source:
   https://github.com/eugeneRover/micam . The pinned repository has no license.
   No redistribution permission is asserted by this package.
-- Eclipse Temurin / OpenJDK 21, Linux x64 glibc and musl. Source:
+- Eclipse Temurin / OpenJDK 21, Linux x64 glibc and musl, and a separately pinned Linux ARM64 glibc runtime. Source:
   https://github.com/adoptium/containers . The importer retains all existing
   runtime legal notices. Image digests and file hashes are in
-  `runtime-manifest.json`.
+  `runtime-manifest.json`. ARM64 Temurin and FFmpeg release URLs, archive checksums and runtime file hashes are in `runtime-manifest-arm64.json`.
 - The known local runtime includes FFmpeg for Homebridge 2.2.2 / FFmpeg 8.0,
   built with `--enable-nonfree`. That binary is excluded from this npm package.
   Source/build information: https://github.com/homebridge/ffmpeg-for-homebridge .
@@ -52,7 +52,7 @@ static inspection of the public official Mi Home Android application, version
 third-party application binary is included in this repository or npm package.
 
 The optional legacy-camera backend downloads the unmodified upstream go2rtc
-v1.9.15 Linux amd64 release only when a supported legacy model is selected.
+v1.9.15 Linux amd64 or arm64 release for the host CPU only when a supported legacy model is selected.
 The executable is verified against its pinned size and SHA-256 before use;
 it is not bundled in the npm package. The cache retains the following license.
 Source and license: https://github.com/AlexxIT/go2rtc/tree/v1.9.15 and
