@@ -1,7 +1,7 @@
 {
   "name": "@linanw/homebridge-mijia-remote-camera",
   "displayName": "米家统一设备",
-  "version": "0.7.0-beta.4",
+  "version": "0.7.0-beta.5",
   "description": "Unified Mi Home cameras, fans and lights with isolated accounts, regions and homes, HomeKit and Matter",
   "license": "MIT",
   "author": "linanw",
@@ -49,6 +49,8 @@
     "LICENSE",
     "npm-shrinkwrap.json",
     "backend/bridge.jar",
+    "helpers/xiaobai-ptz/",
+    "scripts/build-xiaobai-ptz.mjs",
     "CHANGELOG.md",
     "docs/"
   ],
@@ -57,6 +59,7 @@
     "mijia-camera-diagnose": "bin/diagnose.mjs"
   },
   "scripts": {
+    "build": "node scripts/build-xiaobai-ptz.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
@@ -64,7 +67,7 @@
     "@matter/main": "0.18.0",
     "@matter/nodejs": "0.18.0",
     "miio-lite": "0.15.7",
-    "tar": "8.1.0",
+    "tar": "8.2.4",
     "tough-cookie": "6.0.0",
     "werift": "0.25.1"
   },

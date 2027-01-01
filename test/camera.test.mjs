@@ -177,17 +177,19 @@ test('snapshot diagnostics count cached requests and sanitize a failing encoder 
   } finally { failed.shutdown(); }
 });
 
-test('snapshot timeout settles once and stops its child without leaking a job', async () => {
+test('snapshot timeout settles once and stops its child without leaking a job', { timeout: 5000 }, async () => {
   const child = new FakeFFmpeg(), events = [];
   const delegate = camera(undefined, { spawnProcess: () => child, snapshotTimeoutMs: 20, onMediaEvent: value => events.push(value) });
+  // The fake child has no process handle to keep the unref'ed timeout alive.
+  const keepAlive = setTimeout(() => {}, 5000);
   try {
-    await Promise.all([delay(35), assert.rejects(invoke(callback => delegate.handleSnapshotRequest({ width: 320, height: 180 }, callback)), { reason: 'snapshot_timeout' })]);
+    await assert.rejects(invoke(callback => delegate.handleSnapshotRequest({ width: 320, height: 180 }, callback)), { reason: 'snapshot_timeout' });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(delegate.jobs.size, 0);
     assert.equal(delegate.getMediaDiagnostics().snapshot.failures, 1);
     assert.equal(events.filter(value => value.type === 'snapshot_failure').length, 1);
     assert.ok(child.kills.includes('SIGTERM'));
-  } finally { delegate.shutdown(); }
+  } finally { clearTimeout(keepAlive); delegate.shutdown(); }
 });
 
 async function freeUdp() {

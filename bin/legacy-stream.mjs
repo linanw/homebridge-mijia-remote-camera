@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ensureLegacyBackend } from '../lib/legacy-assets.mjs';
 import { startLegacyMedia } from '../lib/legacy-media.mjs';
+import { legacyPtzExecutable } from '../lib/legacy-ptz.mjs';
 
 const REASONS = new Set(['authentication_required', 'session_expired', 'camera_offline', 'camera_not_in_home',
   'unsupported_transport', 'legacy_lan_unavailable', 'legacy_backend_unavailable', 'invalid_request',
@@ -96,7 +97,8 @@ export async function runLegacyStream(input) {
     await guard(); emit({ success: true, event: 'progress', stage: 'lan_connect' });
     const url = new URL(sourceUrl);
     url.searchParams.set('subtype', ['fhd', 'hd', 'sd', 'auto'][options.quality]);
-    media = await startLegacyMedia({ ...options, go2rtcPath, sourceUrl: url.href, onEvent: emit, signal: controller.signal });
+    media = await startLegacyMedia({ ...options, go2rtcPath, sourceUrl: url.href, onEvent: emit, signal: controller.signal,
+      ptzExecutable: await legacyPtzExecutable(), ptzGuard: guard });
     await media.fatal;
   } finally {
     controller.abort();

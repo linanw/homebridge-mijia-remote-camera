@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0-beta.5
+
+- Add four-direction single-step Matter PTZ for the legacy `chuangmi.camera.xiaobai`. Bundle the control helper for Linux x64 and ARM64.
+- Preserve the existing camera and endpoint identities. Verified all four directions against the physical camera from MatterDesk on Spark. See the [release notes](docs/releases/0.7.0-beta.5.md).
+- Update the runtime bundle importer dependency to node-tar 8.2.4 to pass the production dependency audit.
+
 ## 0.7.0-beta.4
 
 - Add an owner-local, per-camera maintenance pause and explicit resume for the unified platform. The pause persists by physical camera identity, clears the selected runtime's retries, and protects it from automatic reconnects and account refreshes without restarting other device adapters or removing its published HAP/Matter identities.

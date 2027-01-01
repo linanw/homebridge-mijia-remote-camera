@@ -6,6 +6,8 @@ coverage/
 *.tgz
 *.log
 test/fixtures/*.jar
+bin/xiaobai-step-linux-*
+bin/xiaobai-licenses/
 
 # User-owned runtime components must never enter this public repository.
 assets/

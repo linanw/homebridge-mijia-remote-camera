@@ -40,6 +40,11 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint --if-present
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: helpers/xiaobai-ptz/go.mod
+          cache-dependency-path: helpers/xiaobai-ptz/go.sum
+      - run: go -C helpers/xiaobai-ptz test ./...
       - run: npm run build --if-present
       - run: npm test
       - id: pack

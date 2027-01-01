@@ -58,6 +58,10 @@ it is not bundled in the npm package. The cache retains the following license.
 Source and license: https://github.com/AlexxIT/go2rtc/tree/v1.9.15 and
 https://github.com/AlexxIT/go2rtc/blob/v1.9.15/LICENSE .
 
+The Linux Xiaobai PTZ executables build the project's helper in `helpers/xiaobai-ptz`
+with the pinned go2rtc library. The package includes dependency notices in
+`bin/xiaobai-licenses`. The helper does not include the Mi Home app or its assets.
+
 ```text
 MIT License
 

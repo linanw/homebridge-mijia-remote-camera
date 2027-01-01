@@ -39,9 +39,9 @@
 
 登录、家庭选择、远程摄像头连接、快照、HomeKit 视频、声音与双向对讲由插件管理，无需独立的 viewer / relay 容器或另一个摄像头插件。摄像头可以位于其他网络。
 
-后端支持 CS2/vendor 4，以及同一局域网的旧型号 `chuangmi.camera.xiaobai`（TUTK）。旧型号支持预览和视频，声音、对讲、云台和夜视控制暂未接入。已在一台小米智能摄像机 3 Pro 云台版上验证跨网络远程取流，以及真实 Apple“家庭”的配对、预览和直播。具体测试环境见下文“验证范围”；其他型号、地区和网络环境尚未逐一验证。
+后端支持 CS2/vendor 4，以及同一局域网的旧型号 `chuangmi.camera.xiaobai`（TUTK）。旧型号支持预览、视频和四向单步云台，声音、对讲和夜视控制暂未接入。已在一台小米智能摄像机 3 Pro 云台版上验证跨网络远程取流，以及真实 Apple“家庭”的配对、预览和直播。具体测试环境见下文“验证范围”；其他型号、地区和网络环境尚未逐一验证。
 
-要求 **Linux x86_64 或 Linux ARM64 (glibc)、Node.js 22.13.1+（22.x）或 24.x、Homebridge 1.11.4+（1.x）或 2.x**，以及支持自定义插件设置页的 Homebridge UI。适用 Synology DS1618+ 上以 host 网络运行的 Homebridge Docker。x86_64 运行组件提供 glibc 和 musl 版本。Linux ARM64 (glibc) 提供独立校验清单；ARM64 实机摄像头连接仍需验证。macOS、Windows 和 ARM64 musl 暂不支持。
+要求 **Linux x86_64 或 Linux ARM64 (glibc)、Node.js 22.13.1+（22.x）或 24.x、Homebridge 1.11.4+（1.x）或 2.x**，以及支持自定义插件设置页的 Homebridge UI。适用 Synology DS1618+ 上以 host 网络运行的 Homebridge Docker。x86_64 运行组件提供 glibc 和 musl 版本。Linux ARM64 (glibc) 提供独立校验清单，已在 Spark 上验证旧款小白的局域网连接和云台。macOS、Windows 和 ARM64 musl 暂不支持。
 
 这是独立开发的插件，与小米、Apple 和 Homebridge 项目没有隶属关系。[0.4.1](https://github.com/linanw/homebridge-mijia-remote-camera/releases/tag/v0.4.1) 已公开发布；Homebridge 认证申请 [#1296](https://github.com/homebridge/plugins/issues/1296) 已提交，正在等待官方审核。当前尚未获得 Homebridge Verified 或 Matter 认证。
 
@@ -105,6 +105,8 @@ mijia-camera-setup --from /homebridge/homebridge-mijia-remote-camera-0.1.0.tgz -
 ## 局域网旧型号摄像头（0.5.0）
 
 选择 `chuangmi.camera.xiaobai` 后，插件自动使用旧协议取流，无需独立容器或手工填写流地址。Homebridge 必须能访问米家上报的摄像头局域网地址；同一米家家庭不表示同一网络。首次使用时，插件会从 go2rtc 官方 GitHub release 下载固定版本 1.9.15 的 适用当前 CPU 架构的 Linux 后端，核验固定大小和 SHA-256 后放在插件私有目录；不执行安装脚本。以后使用本地已校验的缓存。该 MIT 组件独立于需要用户导入的原有运行组件，来源和许可证见 `THIRD_PARTY_NOTICES.md`。
+
+从 0.7.0-beta.5 起，画面连接就绪后可以在 MatterDesk 中单步向上、下、左、右转动。插件随包提供 Linux x64 和 ARM64 控制程序，沿用已选摄像头与原有配对。
 
 连接保持运行，画面中断后按已有策略重新取设备授权并重连。预览与视频来自实际摄像头；旧型号目前提供视频，不会将其报告为已收到声音或支持对讲。质量选项映射为 1080p／720p／360p／自动，实际可用分辨率仍由摄像头决定。选择另一台物理摄像头后需重启摄像头子桥；每台摄像头保留独立身份，不复用旧设备的配对。此新增路径不改变其他网络中 CS2 摄像头的中继行为。
 
