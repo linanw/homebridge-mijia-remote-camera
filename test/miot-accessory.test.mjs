@@ -146,6 +146,74 @@ test('lamp in another account uses verified brightness and temperature propertie
   assert.equal(light.kind, 'light');
 });
 
+test('HAP lamp reads answer within the protocol deadline while a shared refresh is pending', { timeout: 2000 }, async t => {
+  const device = { id: '1001', name: 'Desk lamp', model: 'fixture.light' };
+  const values = new Map([[1, true], [2, 50], [3, 4000]]);
+  const provider = providerFixture(values, device);
+  const api = new HomebridgeAPI();
+  const spec = structuredClone(lampSpec);
+  spec.services[0].properties[2]['value-range'] = [2700, 7500, 50];
+  const lamp = createMiotAccessory({ device, spec, provider, api, identity: 'lamp-identity' });
+  let hold = Promise.withResolvers();
+  const readProperties = provider.readProperties;
+  let reads = 0;
+  provider.readProperties = async (...args) => {
+    reads++;
+    await hold.promise;
+    return readProperties(...args);
+  };
+  t.after(async () => {
+    hold.resolve();
+    await lamp.close();
+  });
+
+  const hap = lamp.hapAccessory._associatedHAPAccessory;
+  const { Accessory, HAPStatus, Service, Characteristic } = api.hap;
+  const { TIMEOUT_WARNING, TIMEOUT_AFTER_WARNING } = Accessory;
+  Accessory.TIMEOUT_WARNING = 20;
+  Accessory.TIMEOUT_AFTER_WARNING = 30;
+  t.after(() => {
+    Accessory.TIMEOUT_WARNING = TIMEOUT_WARNING;
+    Accessory.TIMEOUT_AFTER_WARNING = TIMEOUT_AFTER_WARNING;
+  });
+  hap.aid = 1;
+  const service = lamp.hapAccessory.getService(Service.Lightbulb);
+  const ids = [Characteristic.On, Characteristic.Brightness, Characteristic.ColorTemperature].map((type, index) => {
+    const iid = index + 2;
+    service.getCharacteristic(type).iid = iid;
+    return { aid: 1, iid };
+  });
+  const warnings = [];
+  hap.on('characteristic-warning', warning => warnings.push(warning.type));
+
+  async function readBatch() {
+    const { promise, resolve, reject } = Promise.withResolvers();
+    const timer = setTimeout(() => reject(new Error('HAP request did not finish')), 500);
+    hap.handleGetCharacteristics({}, { ids }, (error, response) => error ? reject(error) : resolve(response.characteristics));
+    try { return (await promise).sort((a, b) => a.iid - b.iid); }
+    finally { clearTimeout(timer); }
+  }
+
+  assert.deepEqual((await readBatch()).map(item => item.status), Array(3).fill(HAPStatus.SERVICE_COMMUNICATION_FAILURE));
+  hold.resolve();
+  await lamp.refresh();
+  assert.equal(reads, 1, 'cold HAP reads and polling share the same provider query');
+
+  const staleTime = Date.now() + 16000;
+  t.mock.method(Date, 'now', () => staleTime);
+  hold = Promise.withResolvers();
+  assert.deepEqual((await readBatch()).map(item => item.value), [1, 50, 250]);
+  assert.equal(reads, 2, 'the stale batch starts one provider query');
+  assert.deepEqual((await readBatch()).map(item => item.value), [1, 50, 250]);
+  assert.equal(reads, 2, 'pending refreshes do not accumulate in the device queue');
+  assert.deepEqual(warnings, []);
+
+  values.set(2, 70);
+  hold.resolve();
+  await lamp.refresh();
+  assert.deepEqual((await readBatch()).map(item => item.value), [1, 70, 250]);
+});
+
 test('Homebridge native Matter server registers fan, dimmable and color-temperature lights with metadata', { timeout: 25000 }, async t => {
   const directory = await mkdtemp(path.join(process.cwd(), '.mijia-native-'));
   const { MatterServer } = await import(pathToFileURL(path.join(path.dirname(entry), 'matter/server.js')));

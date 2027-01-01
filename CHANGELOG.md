@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0-beta.6
+
+- Keep HomeKit fan and lamp characteristic reads responsive during MIoT queries. Return the last confirmed state while one background read refreshes it. Return a HomeKit communication error promptly when a value is unavailable.
+- Preserve confirmed command readback and Matter state reporting. See the [release notes](docs/releases/0.7.0-beta.6.md).
+
 ## 0.7.0-beta.5
 
 - Add four-direction single-step Matter PTZ for the legacy `chuangmi.camera.xiaobai`. Bundle the control helper for Linux x64 and ARM64.
